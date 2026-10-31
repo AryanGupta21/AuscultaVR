@@ -100,7 +100,7 @@ namespace AuscultaVR.Tests
             yield return LoadTrainer();
             Assert.AreEqual(7, zones.Length);
             int body = LayerMask.GetMask("PatientBody");
-            var centre = new Vector3(0f, 0.95f, 0f);
+            var centre = GameObject.Find("Patient/OrbitTarget").transform.position;
 
             foreach (var zone in zones)
             {

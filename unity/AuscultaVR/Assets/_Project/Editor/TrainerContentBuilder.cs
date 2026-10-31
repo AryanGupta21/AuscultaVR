@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using AuscultaVR.Anatomy;
 using AuscultaVR.Audio;
 using AuscultaVR.Core;
 using AuscultaVR.Data;
@@ -12,6 +14,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -45,32 +48,14 @@ namespace AuscultaVR.Editor
         const string UnlitShader = "Universal Render Pipeline/Unlit";
 
         const string ContentRootName = "TrainerContent";
-        const float MarkerInnerRadius = 0.042f;
-        const float MarkerOuterRadius = 0.048f;
-        const float MarkerLift = 0.002f;
+        const string RoundedSpritePath = "Assets/_Project/Art/UI/Rounded.png";
+        const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
+        const string Rocketbox = "Assets/_Project/Art/ThirdParty/Rocketbox/Textures/m002_";
 
-        struct ZoneSpot
-        {
-            public string PositionId;
-            public Vector3 RayOrigin;
-            public Vector3 RayDirection;
-            public float Radius;
-            public float MarkerScale;
-        }
-
-        // Conventional listening points; ICBHI gives only side and surface (dataset-and-audio.md §4).
-        // The patient's left is -X. Lateral points sit behind the arm so they can be reached from the side.
-        static readonly ZoneSpot[] Spots =
-        {
-            new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(0f, 1.125f, 0.5f), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.55f },
-            new ZoneSpot { PositionId = "anterior-left", RayOrigin = new Vector3(-0.09f, 0.96f, 0.5f), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f },
-            new ZoneSpot { PositionId = "anterior-right", RayOrigin = new Vector3(0.09f, 0.96f, 0.5f), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f },
-            new ZoneSpot { PositionId = "posterior-left", RayOrigin = new Vector3(-0.085f, 0.93f, -0.5f), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f },
-            new ZoneSpot { PositionId = "posterior-right", RayOrigin = new Vector3(0.085f, 0.93f, -0.5f), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f },
-            new ZoneSpot { PositionId = "lateral-left", RayOrigin = new Vector3(-0.6f, 0.86f, -0.03f), RayDirection = Vector3.right, Radius = 0.05f, MarkerScale = 0.9f },
-            new ZoneSpot { PositionId = "lateral-right", RayOrigin = new Vector3(0.6f, 0.86f, -0.03f), RayDirection = Vector3.left, Radius = 0.05f, MarkerScale = 0.9f },
-        };
-
+        static readonly Color UiPanel = new Color(0.07f, 0.11f, 0.17f, 0.94f);
+        static readonly Color UiButton = new Color(0.16f, 0.23f, 0.31f);
+        static readonly Color UiButtonHover = new Color(0.22f, 0.31f, 0.41f);
+        static readonly Color UiAccent = new Color(0.25f, 0.72f, 0.82f);
         [MenuItem("AuscultaVR/Build Trainer Content")]
         static void BuildFromMenu()
         {
@@ -108,21 +93,16 @@ namespace AuscultaVR.Editor
             EnsureFolder(MaterialFolder);
             ConfigureCollisions(zoneLayer, tipLayer);
 
-            var skin = LitMaterial("Skin", new Color(0.86f, 0.68f, 0.56f), 0.35f);
-            var cloth = LitMaterial("Trousers", new Color(0.24f, 0.33f, 0.42f), 0.15f);
-            var mattress = LitMaterial("Mattress", new Color(0.72f, 0.80f, 0.80f), 0.3f);
-            var metal = LitMaterial("Metal", new Color(0.72f, 0.74f, 0.77f), 0.8f, 0.9f);
-            var rubber = LitMaterial("Rubber", new Color(0.09f, 0.10f, 0.12f), 0.4f);
-            var marker = UnlitMaterial("ZoneMarker", new Color(0.05f, 0.75f, 0.70f, 0.75f));
-            var pulse = UnlitMaterial("ContactPulse", new Color(1f, 0.85f, 0.25f, 0.9f));
+            var materials = CreateMaterials();
 
-            var patientPrefab = BuildPatient(library, skin, cloth, marker, bodyLayer, zoneLayer, problems);
+            var patient = PatientBuilder.Build(library, materials, bodyLayer, zoneLayer, problems);
             if (problems.Count > 0) return problems;
-            var couchPrefab = BuildCouch(mattress, metal);
-            var stethoscopePrefab = BuildStethoscope(metal, rubber, pulse, tipLayer);
+            var couchPrefab = BuildCouch(materials);
+            var stethoscopePrefab = BuildStethoscope(materials, tipLayer);
+            var mapping = EnsureAnatomyMapping(library);
 
             var session = Session(TrainingSession3D);
-            PlaceInScene(scene, session, actions, patientPrefab, couchPrefab, stethoscopePrefab, bodyLayer, problems);
+            PlaceInScene(scene, session, actions, patient, couchPrefab, stethoscopePrefab, mapping, materials, bodyLayer, problems);
             if (problems.Count > 0) return problems;
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -144,136 +124,31 @@ namespace AuscultaVR.Editor
             }
         }
 
-        static GameObject BuildPatient(ClipLibrarySO library, Material skin, Material cloth, Material marker,
-            int bodyLayer, int zoneLayer, List<string> problems)
-        {
-            var root = new GameObject("PatientModel");
-            var body = MeshPart("Body", root.transform, SaveMesh(ProceduralMeshes.Body()), skin, bodyLayer);
-            MeshPart("Arms", root.transform, SaveMesh(ProceduralMeshes.Arms()), skin, bodyLayer);
-            MeshPart("Legs", root.transform, SaveMesh(ProceduralMeshes.Legs()), cloth, bodyLayer);
-
-            var bodyCollider = body.GetComponent<MeshCollider>();
-            Physics.SyncTransforms();
-
-            var zonesRoot = new GameObject("Zones").transform;
-            zonesRoot.SetParent(root.transform, false);
-            foreach (var spot in Spots)
-            {
-                if (!library.TryGetZone(spot.PositionId, out var zone))
-                {
-                    problems.Add($"Clip library has no zone '{spot.PositionId}'.");
-                    continue;
-                }
-                if (!bodyCollider.Raycast(new Ray(spot.RayOrigin, spot.RayDirection), out var hit, 2f))
-                {
-                    problems.Add($"Zone '{spot.PositionId}': ray missed the body.");
-                    continue;
-                }
-                BuildZone(spot, zone, hit, zonesRoot, bodyCollider, marker, zoneLayer);
-            }
-
-            GameObject prefab = null;
-            if (problems.Count == 0)
-                prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/Patient.prefab");
-            Object.DestroyImmediate(root);
-            return prefab;
-        }
-
-        static void BuildZone(ZoneSpot spot, AuscultationZoneSO zone, RaycastHit hit, Transform parent,
-            MeshCollider body, Material material, int layer)
-        {
-            var go = new GameObject("Zone_" + spot.PositionId) { layer = layer };
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(hit.point, StethoscopeMouseDriver.SurfaceRotation(hit.normal, Vector3.up));
-            var collider = go.AddComponent<SphereCollider>();
-            collider.isTrigger = true;
-            collider.radius = spot.Radius;
-
-            var ring = new GameObject("Marker") { layer = layer };
-            ring.transform.SetParent(go.transform, false);
-            ring.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ConformingRing(spot, go.transform, body));
-            var renderer = ring.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            go.AddComponent<ZoneTrigger>().Configure(zone, renderer);
-        }
-
-        /// <summary>A ring whose vertices are projected onto the skin, so it follows the curve of the body.</summary>
-        static Mesh ConformingRing(ZoneSpot spot, Transform zone, MeshCollider body)
-        {
-            const int sides = 48;
-            var points = new List<Vector3>();
-            var normals = new List<Vector3>();
-            for (int i = 0; i < sides; i++)
-            {
-                float t = i * Mathf.PI * 2f / sides;
-                var direction = new Vector3(Mathf.Cos(t), Mathf.Sin(t), 0f);
-                foreach (float radius in new[] { MarkerInnerRadius * spot.MarkerScale, MarkerOuterRadius * spot.MarkerScale })
-                {
-                    var from = zone.TransformPoint(direction * radius + Vector3.back * 0.1f);
-                    var point = zone.TransformPoint(direction * radius);
-                    var normal = -zone.forward;
-                    if (body.Raycast(new Ray(from, zone.forward), out var hit, 0.3f))
-                    {
-                        normal = hit.normal;
-                        point = hit.point;
-                    }
-                    points.Add(zone.InverseTransformPoint(point + normal * MarkerLift));
-                    normals.Add(zone.InverseTransformDirection(normal));
-                }
-            }
-            return ProceduralMeshes.RingMesh(points, normals, "Marker_" + spot.PositionId);
-        }
-
-        static GameObject BuildCouch(Material mattress, Material metal)
-        {
-            var root = new GameObject("ExamCouch");
-            var top = new GameObject("Mattress");
-            top.transform.SetParent(root.transform, false);
-            top.transform.localPosition = new Vector3(0f, 0.52f, -0.2f);
-            top.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.RoundedBox(new Vector3(1.9f, 0.1f, 0.75f), 0.04f, "CouchMattress"));
-            top.AddComponent<MeshRenderer>().sharedMaterial = mattress;
-
-            foreach (float x in new[] { -0.85f, 0.85f })
-            {
-                foreach (float z in new[] { -0.5f, 0.1f })
-                {
-                    var leg = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    leg.name = "Leg";
-                    Object.DestroyImmediate(leg.GetComponent<Collider>());
-                    leg.transform.SetParent(root.transform, false);
-                    leg.transform.localPosition = new Vector3(x, 0.235f, z);
-                    leg.transform.localScale = new Vector3(0.05f, 0.235f, 0.05f);
-                    leg.GetComponent<MeshRenderer>().sharedMaterial = metal;
-                }
-            }
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/ExamCouch.prefab");
-            Object.DestroyImmediate(root);
-            return prefab;
-        }
-
-        static GameObject BuildStethoscope(Material metal, Material rubber, Material pulse, int tipLayer)
+        static GameObject BuildStethoscope(Materials m, int tipLayer)
         {
             var root = new GameObject("Stethoscope");
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
 
             // A Unity cylinder runs along Y; turn it so the disc faces +Z, the skin.
-            Disc("Diaphragm", visual, new Vector3(0f, 0f, -0.014f), 0.044f, 0.004f, rubber);
-            Disc("ChestPiece", visual, new Vector3(0f, 0f, -0.026f), 0.04f, 0.009f, metal);
+            Disc("Diaphragm", visual, new Vector3(0f, 0f, -0.004f), 0.022f, 0.002f, m.Rubber);
+            Disc("ChestPiece", visual, new Vector3(0f, 0f, -0.012f), 0.021f, 0.006f, m.Metal);
 
             var tube = new GameObject("Tube");
             tube.transform.SetParent(visual, false);
             tube.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.StethoscopeTube());
-            tube.AddComponent<MeshRenderer>().sharedMaterial = rubber;
+            tube.AddComponent<MeshRenderer>().sharedMaterial = m.Rubber;
+            Disc("Stem", visual, new Vector3(0f, 0f, -0.024f), 0.006f, 0.008f, m.Metal);
+            var ears = new GameObject("EarTubes");
+            ears.transform.SetParent(visual, false);
+            ears.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.StethoscopeEarTubes());
+            ears.AddComponent<MeshRenderer>().sharedMaterial = m.Metal;
 
             var ring = new GameObject("PulseRing");
             ring.transform.SetParent(root.transform, false);
-            ring.transform.localPosition = new Vector3(0f, 0f, -0.018f);
-            ring.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.046f, 0.052f, "PulseRing"));
-            ring.AddComponent<MeshRenderer>().sharedMaterial = pulse;
+            ring.transform.localPosition = new Vector3(0f, 0f, -0.012f);
+            ring.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.027f, 0.031f, "PulseRing"));
+            ring.AddComponent<MeshRenderer>().sharedMaterial = m.Pulse;
             ring.SetActive(false);
 
             var tip = new GameObject("Tip") { layer = tipLayer };
@@ -307,8 +182,8 @@ namespace AuscultaVR.Editor
             disc.GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
-        static void PlaceInScene(Scene scene, SessionConfig session, List<InputActionReference> actions, GameObject patientPrefab,
-            GameObject couchPrefab, GameObject stethoscopePrefab, int bodyLayer, List<string> problems)
+        static void PlaceInScene(Scene scene, SessionConfig session, List<InputActionReference> actions, PatientBuilder.Result patientResult,
+            GameObject couchPrefab, GameObject stethoscopePrefab, AnatomyMappingSO mapping, Materials materials, int bodyLayer, List<string> problems)
         {
             var roots = scene.GetRootGameObjects();
             var camera = roots.SelectMany(r => r.GetComponentsInChildren<Camera>()).FirstOrDefault();
@@ -321,6 +196,8 @@ namespace AuscultaVR.Editor
 
             var old = roots.FirstOrDefault(r => r.name == ContentRootName);
             if (old != null) Object.DestroyImmediate(old);
+            foreach (var replaced in roots.Where(r => r != null && (r.name == "Environment" || r.name == "Directional Light")))
+                Object.DestroyImmediate(replaced);
 
             patientRoot.name = "Patient";
             var placeholder = patientRoot.transform.Find("Torso (placeholder)");
@@ -334,21 +211,29 @@ namespace AuscultaVR.Editor
             var orbitTarget = patientRoot.transform.Find("OrbitTarget");
             if (orbitTarget != null)
             {
-                orbitTarget.localPosition = new Vector3(0f, 0.95f, 0f);
+                orbitTarget.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.05f, 0f);
                 orbitTarget.localRotation = Quaternion.identity;
             }
 
-            var patient = (GameObject)PrefabUtility.InstantiatePrefab(patientPrefab, patientRoot.transform);
+            var patient = (GameObject)PrefabUtility.InstantiatePrefab(patientResult.Prefab, patientRoot.transform);
             patient.name = "PatientModel";
 
             var content = new GameObject(ContentRootName);
             SceneManager.MoveGameObjectToScene(content, scene);
             PrefabUtility.InstantiatePrefab(couchPrefab, content.transform);
+            ClinicalRoomBuilder.Build(content.transform, materials);
+            ClinicalRoomBuilder.Lights(content.transform);
+            ClinicalRoomBuilder.Volume(content.transform, ObjectsFolder + "/ClinicalVolume.asset");
+            var cameraData = camera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
+            cameraData.renderShadows = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(cameraData);
+            LimitCamera(camera);
 
             var rest = new GameObject("StethoscopeRest").transform;
             rest.SetParent(content.transform, false);
-            rest.localPosition = new Vector3(0.55f, 0.575f, -0.1f);
-            rest.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rest.localPosition = new Vector3(0.24f, PatientBuilder.SeatHeight + 0.03f, -0.28f);
+            rest.localRotation = Quaternion.Euler(0f, 262f, 0f);
 
             var stethoscope = (GameObject)PrefabUtility.InstantiatePrefab(stethoscopePrefab, content.transform);
             stethoscope.transform.SetPositionAndRotation(rest.position, rest.rotation);
@@ -358,7 +243,7 @@ namespace AuscultaVR.Editor
             var player = audioObject.AddComponent<ZoneAudioPlayer>();
 
             var catalog = FindSingle<SceneCatalogSO>();
-            var label = BuildHud(content.transform, out var panel, session, catalog);
+            var label = BuildHud(content.transform, out var panel, session, catalog, out var caption, out var waveImage, out var waveCursor);
             BuildEventSystem(content.transform, actions);
 
             var driver = stethoscope.GetComponent<StethoscopeMouseDriver>();
@@ -376,9 +261,19 @@ namespace AuscultaVR.Editor
             var quizObject = new GameObject("QuizController");
             quizObject.transform.SetParent(content.transform, false);
             quizObject.AddComponent<QuizController>().Configure(new[] { session }, trainer, panel, FindSingle<AppStateSO>(), catalog.AudioOnlyScene);
+
+            var anatomyObject = new GameObject("AnatomyVisuals");
+            anatomyObject.transform.SetParent(content.transform, false);
+            var chest = new GameObject("ChestCentre").transform;
+            chest.SetParent(anatomyObject.transform, false);
+            chest.localPosition = patientResult.ChestCentre;
+            anatomyObject.AddComponent<AnatomyVisualController>().Configure(trainer, driver, mapping, PatientBuilder.Skeleton(patient),
+                PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, Action(actions, "CycleAnatomy"), caption);
+            label.gameObject.AddComponent<WaveformView>().Configure(trainer, player, waveImage, waveCursor);
         }
 
-        static ContactLabel BuildHud(Transform parent, out QuizPanel panel, SessionConfig session, SceneCatalogSO catalog)
+        static ContactLabel BuildHud(Transform parent, out QuizPanel panel, SessionConfig session, SceneCatalogSO catalog,
+            out Text caption, out RawImage waveImage, out RectTransform waveCursor)
         {
             var hud = new GameObject("TrainerHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             hud.transform.SetParent(parent, false);
@@ -387,9 +282,25 @@ namespace AuscultaVR.Editor
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280f, 720f);
 
-            var contact = HudText("ContactText", hud.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -24f), 28, FontStyle.Bold);
-            HudText("HintText", hud.transform, new Vector2(0.5f, 0f), new Vector2(-150f, 24f), 15, FontStyle.Normal).text =
-                "Hold left mouse on the body to listen  ·  Right-drag orbit  ·  Scroll zoom  ·  1–4 views  ·  Z zones  ·  N new patient";
+            var contact = HudText("ContactText", hud.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -24f), 26, FontStyle.Bold);
+            caption = HudText("AnatomyCaption", hud.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -58f), 16, FontStyle.Normal);
+            HudText("HintText", hud.transform, new Vector2(0.5f, 0f), new Vector2(-150f, 20f), 14, FontStyle.Normal).text =
+                "Hold left mouse on the body to listen  ·  Right-drag orbit  ·  Scroll zoom  ·  1–4 views  ·  Z zones  ·  A anatomy  ·  N new patient";
+
+            var wave = new GameObject("Waveform", typeof(RectTransform), typeof(RawImage));
+            wave.transform.SetParent(hud.transform, false);
+            var waveRect = wave.GetComponent<RectTransform>();
+            waveRect.anchorMin = waveRect.anchorMax = waveRect.pivot = new Vector2(0.5f, 0f);
+            waveRect.anchoredPosition = new Vector2(-150f, 50f);
+            waveRect.sizeDelta = new Vector2(520f, 84f);
+            waveImage = wave.GetComponent<RawImage>();
+            waveImage.raycastTarget = false;
+            var cursorObject = new GameObject("Cursor", typeof(RectTransform), typeof(Image));
+            cursorObject.transform.SetParent(wave.transform, false);
+            waveCursor = cursorObject.GetComponent<RectTransform>();
+            waveCursor.sizeDelta = new Vector2(2f, 0f);
+            cursorObject.GetComponent<Image>().color = UiAccent;
+            cursorObject.GetComponent<Image>().raycastTarget = false;
 
             var label = hud.AddComponent<ContactLabel>();
             label.Configure(contact);
@@ -405,11 +316,15 @@ namespace AuscultaVR.Editor
             rect.anchorMin = new Vector2(1f, 0f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(1f, 0.5f);
-            rect.sizeDelta = new Vector2(300f, 0f);
-            go.GetComponent<Image>().color = new Color(0.08f, 0.11f, 0.14f, 0.92f);
+            rect.anchoredPosition = new Vector2(-12f, 0f);
+            rect.sizeDelta = new Vector2(290f, -24f);
+            var background = go.GetComponent<Image>();
+            background.sprite = RoundedSprite();
+            background.type = Image.Type.Sliced;
+            background.color = UiPanel;
             var layout = go.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(16, 16, 20, 20);
-            layout.spacing = 10f;
+            layout.padding = new RectOffset(18, 18, 20, 20);
+            layout.spacing = 8f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandHeight = false;
@@ -454,13 +369,22 @@ namespace AuscultaVR.Editor
         {
             var go = new GameObject(buttonName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().minHeight = 44f;
+            go.GetComponent<LayoutElement>().minHeight = 40f;
             var image = go.GetComponent<Image>();
-            image.color = new Color(0.20f, 0.27f, 0.32f);
+            image.sprite = RoundedSprite();
+            image.type = Image.Type.Sliced;
+            image.color = Color.white;
             var button = go.GetComponent<Button>();
+            var colors = button.colors;
+            colors.normalColor = UiButton;
+            colors.highlightedColor = UiButtonHover;
+            colors.pressedColor = UiAccent;
+            colors.selectedColor = UiButton;
+            colors.disabledColor = new Color(UiButton.r, UiButton.g, UiButton.b, 0.4f);
+            button.colors = colors;
             button.targetGraphic = image;
 
-            var text = PanelText("Text", go.transform, 18, FontStyle.Normal, 0f);
+            var text = PanelText("Text", go.transform, 16, FontStyle.Normal, 0f);
             text.text = caption;
             text.alignment = TextAnchor.MiddleCenter;
             var rect = text.rectTransform;
@@ -475,7 +399,10 @@ namespace AuscultaVR.Editor
             var go = new GameObject(fieldName, typeof(RectTransform), typeof(Image), typeof(InputField), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
             go.GetComponent<LayoutElement>().minHeight = 40f;
-            go.GetComponent<Image>().color = new Color(0.92f, 0.94f, 0.95f);
+            var fieldImage = go.GetComponent<Image>();
+            fieldImage.sprite = RoundedSprite();
+            fieldImage.type = Image.Type.Sliced;
+            fieldImage.color = new Color(0.93f, 0.95f, 0.96f);
 
             var field = go.GetComponent<InputField>();
             field.textComponent = FieldText("Text", go.transform, "", new Color(0.08f, 0.11f, 0.14f));
@@ -640,18 +567,8 @@ namespace AuscultaVR.Editor
             return actions.First(a => a.action.name == actionName && a.action.actionMap.name == map);
         }
 
-        static GameObject MeshPart(string partName, Transform parent, Mesh mesh, Material material, int layer)
-        {
-            var go = new GameObject(partName) { layer = layer };
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            return go;
-        }
-
         /// <summary>Saves a mesh, keeping the existing asset's GUID on a rebuild.</summary>
-        static Mesh SaveMesh(Mesh mesh)
+        internal static Mesh SaveMesh(Mesh mesh)
         {
             string path = $"{MeshFolder}/{mesh.name}.asset";
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -664,6 +581,213 @@ namespace AuscultaVR.Editor
             EditorUtility.SetDirty(existing);
             Object.DestroyImmediate(mesh);
             return existing;
+        }
+
+        static Materials CreateMaterials()
+        {
+            var m = new Materials
+            {
+                SkinBody = RevealMaterial("SkinBody", Rocketbox + "body_color.png", Rocketbox + "body_normal.png"),
+                SkinHead = RevealMaterial("SkinHead", Rocketbox + "head_color.png", Rocketbox + "head_normal.png"),
+                Hair = CutoutMaterial("Hair", Rocketbox + "opacity_color.png"),
+                Bone = LitMaterial("Bone", new Color(0.86f, 0.82f, 0.72f), 0.35f),
+                Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
+                Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
+                Marker = MarkerMaterial("ZoneMarker", new Color(0.35f, 0.80f, 0.88f, 0.55f)),
+                Pulse = UnlitMaterial("ContactPulse", new Color(0.35f, 0.85f, 0.95f, 0.9f)),
+                Mattress = LitMaterial("Mattress", new Color(0.20f, 0.31f, 0.36f), 0.22f),
+                Paper = LitMaterial("CouchPaper", new Color(0.93f, 0.93f, 0.90f), 0.2f),
+                Metal = LitMaterial("Metal", new Color(0.74f, 0.76f, 0.79f), 0.72f, 0.95f),
+                Rubber = LitMaterial("Rubber", new Color(0.05f, 0.055f, 0.065f), 0.45f),
+                Plastic = LitMaterial("Plastic", new Color(0.86f, 0.88f, 0.89f), 0.45f),
+                Cabinet = LitMaterial("Cabinet", new Color(0.80f, 0.83f, 0.85f), 0.4f),
+                Ceiling = LitMaterial("Ceiling", new Color(0.92f, 0.92f, 0.91f), 0.2f),
+                Screen = LitMaterial("Screen", new Color(0.03f, 0.04f, 0.05f), 0.55f),
+                LampGlow = EmissiveMaterial("LampGlow", new Color(1f, 0.97f, 0.92f) * 3f),
+                Floor = TexturedMaterial("Floor", "terrazzo_tiles", new Vector2(3f, 3f), new Color(0.72f, 0.86f, 1f), true),
+                Wall = TexturedMaterial("Wall", "white_plaster_02", new Vector2(3f, 1.5f), new Color(0.90f, 0.93f, 0.93f), false),
+            };
+            foreach (var part in new[] { m.Lung, m.Airway })
+            {
+                part.EnableKeyword("_EMISSION");
+                part.SetColor("_EmissionColor", Color.black);
+                part.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            return m;
+        }
+
+        static Texture2D Texture(string path, bool normal = false)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (normal && importer.textureType != TextureImporterType.NormalMap)
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Material RevealMaterial(string materialName, string colorPath, string normalPath)
+        {
+            var material = GetOrCreateMaterial(materialName, "AuscultaVR/RevealLit");
+            material.SetTexture("_BaseMap", Texture(colorPath));
+            material.SetTexture("_BumpMap", Texture(normalPath, true));
+            material.SetFloat("_Smoothness", 0.32f);
+            material.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material CutoutMaterial(string materialName, string path)
+        {
+            var material = GetOrCreateMaterial(materialName, LitShader);
+            material.SetTexture("_BaseMap", Texture(path));
+            material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", 0.4f);
+            material.SetFloat("_Smoothness", 0.25f);
+            material.SetFloat("_Cull", 0f);
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material TexturedMaterial(string materialName, string texture, Vector2 tiling, Color tint, bool useColorMap)
+        {
+            var material = GetOrCreateMaterial(materialName, LitShader);
+            material.SetTexture("_BaseMap", useColorMap ? Texture($"{PolyHaven}{texture}_diff_2k.jpg") : null);
+            material.SetColor("_BaseColor", tint);
+            material.SetTexture("_BumpMap", Texture($"{PolyHaven}{texture}_nor_gl_2k.jpg", true));
+            material.SetTextureScale("_BaseMap", tiling);
+            material.SetFloat("_Smoothness", 0.3f);
+            material.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material MarkerMaterial(string materialName, Color color)
+        {
+            var material = GetOrCreateMaterial(materialName, "AuscultaVR/ZoneMarker");
+            material.shader = Shader.Find("AuscultaVR/ZoneMarker");
+            material.SetColor("_BaseColor", color);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material EmissiveMaterial(string materialName, Color emission)
+        {
+            var material = GetOrCreateMaterial(materialName, LitShader);
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", emission);
+            material.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static GameObject BuildCouch(Materials m)
+        {
+            float top = PatientBuilder.SeatHeight;
+            var root = new GameObject("ExamCouch");
+            CouchBox("Mattress", root.transform, new Vector3(0f, top - 0.05f, -0.2f), new Vector3(1.9f, 0.1f, 0.75f), 0.04f, m.Mattress);
+            CouchBox("Paper", root.transform, new Vector3(0.1f, top + 0.002f, -0.2f), new Vector3(1.6f, 0.006f, 0.52f), 0.002f, m.Paper);
+            CouchBox("Pillow", root.transform, new Vector3(-0.72f, top + 0.05f, -0.2f), new Vector3(0.36f, 0.1f, 0.56f), 0.045f, m.Paper);
+            CouchBox("Frame", root.transform, new Vector3(0f, top - 0.13f, -0.2f), new Vector3(1.8f, 0.06f, 0.66f), 0.012f, m.Plastic);
+            foreach (float x in new[] { -0.8f, 0.8f })
+            {
+                foreach (float z in new[] { -0.45f, 0.05f })
+                {
+                    var leg = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    leg.name = "Leg";
+                    Object.DestroyImmediate(leg.GetComponent<Collider>());
+                    leg.transform.SetParent(root.transform, false);
+                    leg.transform.localPosition = new Vector3(x, (top - 0.16f) / 2f, z);
+                    leg.transform.localScale = new Vector3(0.05f, (top - 0.16f) / 2f, 0.05f);
+                    leg.GetComponent<MeshRenderer>().sharedMaterial = m.Metal;
+                }
+            }
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/ExamCouch.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        static void CouchBox(string boxName, Transform parent, Vector3 position, Vector3 size, float radius, Material material)
+        {
+            var go = new GameObject(boxName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.RoundedBox(size, radius, "Couch" + boxName));
+            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        /// <summary>Draft mapping, pending medical review; see docs/visual-transformation-plan.md.</summary>
+        static AnatomyMappingSO EnsureAnatomyMapping(ClipLibrarySO library)
+        {
+            AnatomyMappingSO.Entry Entry(string id, string region, params string[] structures)
+            {
+                library.TryGetZone(id, out var zone);
+                return new AnatomyMappingSO.Entry { zone = zone, regionName = region, structures = structures };
+            }
+            var entries = new List<AnatomyMappingSO.Entry>
+            {
+                Entry("trachea", "Near the trachea", "trachea"),
+                Entry("anterior-left", "Near the left upper lobe", "left_upper"),
+                Entry("anterior-right", "Near the right upper lobe", "right_upper"),
+                Entry("posterior-left", "Near the left upper and lower lobes", "left_upper", "left_lower"),
+                Entry("posterior-right", "Near the right upper and lower lobes", "right_upper", "right_lower"),
+                Entry("lateral-left", "Near the left lower lobe", "left_lower"),
+                Entry("lateral-right", "Near the right middle and lower lobes", "right_middle", "right_lower"),
+            };
+            string path = ObjectsFolder + "/AnatomyMapping.asset";
+            var mapping = AssetDatabase.LoadAssetAtPath<AnatomyMappingSO>(path);
+            if (mapping == null)
+            {
+                mapping = ScriptableObject.CreateInstance<AnatomyMappingSO>();
+                mapping.SetEntries(entries);
+                AssetDatabase.CreateAsset(mapping, path);
+            }
+            else
+            {
+                mapping.SetEntries(entries);
+                EditorUtility.SetDirty(mapping);
+            }
+            return mapping;
+        }
+
+        static void LimitCamera(Camera camera)
+        {
+            var controller = new SerializedObject(camera.GetComponent<OrbitCameraController>());
+            controller.FindProperty("maxDistance").floatValue = 2.2f;
+            controller.ApplyModifiedProperties();
+        }
+
+        /// <summary>A small rounded square for 9-slice panels and buttons.</summary>
+        static Sprite RoundedSprite()
+        {
+            if (!File.Exists(RoundedSpritePath))
+            {
+                const int size = 48, radius = 12;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = Mathf.Max(radius - x - 0.5f, x + 0.5f - (size - radius), 0f);
+                        float dy = Mathf.Max(radius - y - 0.5f, y + 0.5f - (size - radius), 0f);
+                        float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                        texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+                EnsureFolder(Path.GetDirectoryName(RoundedSpritePath).Replace('\\', '/'));
+                File.WriteAllBytes(RoundedSpritePath, texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+                AssetDatabase.ImportAsset(RoundedSpritePath);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(RoundedSpritePath);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spriteBorder = new Vector4(radius, radius, radius, radius);
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(RoundedSpritePath);
         }
 
         static Material LitMaterial(string materialName, Color color, float smoothness, float metallic = 0f)

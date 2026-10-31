@@ -51,6 +51,9 @@ namespace AuscultaVR.Core
         /// <summary>The zone being listened to, or null.</summary>
         public ZoneTrigger ActiveZone => tracker?.Active;
 
+        /// <summary>True outside quizzes and sessions. Anatomy and waveforms are shown only then.</summary>
+        public bool IsFreeListening => listeningOverride == null;
+
         void Awake()
         {
             if (config == null || tip == null || audioPlayer == null)

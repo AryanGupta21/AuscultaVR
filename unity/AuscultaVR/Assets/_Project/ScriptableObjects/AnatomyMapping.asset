@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14e42ae5fdada4252bb50abe445552cb, type: 3}
+  m_Name: AnatomyMapping
+  m_EditorClassIdentifier: AuscultaVR.Runtime::AuscultaVR.Data.AnatomyMappingSO
+  entries:
+  - zone: {fileID: 11400000, guid: 87522e60e63b4413bb5b1e43d4991325, type: 2}
+    regionName: Near the trachea
+    structures:
+    - trachea
+  - zone: {fileID: 11400000, guid: c7a6abaa39eac40cc968a0a7fb1c8e66, type: 2}
+    regionName: Near the left upper lobe
+    structures:
+    - left_upper
+  - zone: {fileID: 11400000, guid: 257e99157692f475f8790aeea8dc7b32, type: 2}
+    regionName: Near the right upper lobe
+    structures:
+    - right_upper
+  - zone: {fileID: 11400000, guid: 30086059d908c4036aa363ec29a70e2b, type: 2}
+    regionName: Near the left upper and lower lobes
+    structures:
+    - left_upper
+    - left_lower
+  - zone: {fileID: 11400000, guid: 38fc37c06f1034f0a98191ad716f0193, type: 2}
+    regionName: Near the right upper and lower lobes
+    structures:
+    - right_upper
+    - right_lower
+  - zone: {fileID: 11400000, guid: ed307a9c7645a4e7382feb758d5853a4, type: 2}
+    regionName: Near the left lower lobe
+    structures:
+    - left_lower
+  - zone: {fileID: 11400000, guid: 5c92a5e4e12354710961b214caffbe49, type: 2}
+    regionName: Near the right middle and lower lobes
+    structures:
+    - right_middle
+    - right_lower
