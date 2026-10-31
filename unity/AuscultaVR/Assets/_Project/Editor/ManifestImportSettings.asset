@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 377d5259d9c2b456a8fdea0f758614fa, type: 3}
+  m_Name: ManifestImportSettings
+  m_EditorClassIdentifier: AuscultaVR.Editor::AuscultaVR.Editor.ManifestImportSettings
+  manifestPath: ../../data/processed/clips_manifest.json
+  audioFolder: Assets/_Project/Audio/Clips
+  clipsFolder: Assets/_Project/ScriptableObjects/Clips
+  zonesFolder: Assets/_Project/ScriptableObjects/Zones
+  libraryPath: Assets/_Project/ScriptableObjects/ClipLibrary.asset

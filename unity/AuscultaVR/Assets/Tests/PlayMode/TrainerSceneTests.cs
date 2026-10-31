@@ -1,0 +1,232 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using AuscultaVR.Audio;
+using AuscultaVR.Core;
+using AuscultaVR.Data;
+using AuscultaVR.Interaction;
+using AuscultaVR.Quiz;
+using AuscultaVR.UI;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace AuscultaVR.Tests
+{
+    /// <summary>Exercises the real Trainer scene and imported clips.</summary>
+    public class TrainerSceneTests
+    {
+        const float StartDistance = 1.6f;
+        const float StartPitch = 20f;
+
+        ZoneTrigger[] zones;
+        TrainerController controller;
+        StethoscopeMouseDriver driver;
+        ZoneAudioPlayer player;
+        Camera view;
+        ClipLibrarySO library;
+
+        InputSettings.BackgroundBehavior savedBackground;
+        InputSettings.EditorInputBehaviorInPlayMode savedEditorInput;
+        Mouse testMouse;
+        List<Pointer> realPointers;
+
+        // The Editor drops device input while it lacks focus, so tests must not depend on focus.
+        [SetUp]
+        public void SetUp()
+        {
+            savedBackground = InputSystem.settings.backgroundBehavior;
+            savedEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            // A real mouse moved during a run would otherwise take over the pointer action.
+            realPointers = InputSystem.devices.OfType<Pointer>().Where(p => p.enabled).ToList();
+            foreach (var pointer in realPointers)
+                InputSystem.DisableDevice(pointer);
+            testMouse = InputSystem.AddDevice<Mouse>("TestMouse");
+            testMouse.MakeCurrent();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            InputSystem.RemoveDevice(testMouse);
+            foreach (var pointer in realPointers)
+                InputSystem.EnableDevice(pointer);
+            InputSystem.settings.backgroundBehavior = savedBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = savedEditorInput;
+        }
+
+        void SetMouse(Vector2 position, bool leftPressed)
+        {
+            var state = new MouseState { position = position };
+            InputSystem.QueueStateEvent(testMouse, leftPressed ? state.WithButton(MouseButton.Left) : state);
+            InputSystem.Update();
+            Assert.AreEqual(leftPressed, testMouse.leftButton.isPressed, "the simulated press must reach the device");
+        }
+
+        IEnumerator LoadTrainer()
+        {
+            SceneManager.LoadScene("Trainer", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+            zones = Object.FindObjectsByType<ZoneTrigger>(FindObjectsInactive.Exclude);
+            controller = Object.FindAnyObjectByType<TrainerController>();
+            driver = Object.FindAnyObjectByType<StethoscopeMouseDriver>();
+            player = Object.FindAnyObjectByType<ZoneAudioPlayer>();
+            view = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
+#if UNITY_EDITOR
+            var guids = UnityEditor.AssetDatabase.FindAssets("t:ClipLibrarySO", new[] { "Assets/_Project" });
+            library = UnityEditor.AssetDatabase.LoadAssetAtPath<ClipLibrarySO>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
+#endif
+            if (library == null || !library.Usable.Any())
+                Assert.Ignore("clips are not imported");
+        }
+
+        static ViewPreset PresetFor(string positionId)
+        {
+            if (positionId.StartsWith("posterior")) return ViewPreset.Back;
+            if (positionId == "lateral-left") return ViewPreset.PatientLeft;
+            if (positionId == "lateral-right") return ViewPreset.PatientRight;
+            return ViewPreset.Front;
+        }
+
+        [UnityTest]
+        public IEnumerator EveryZoneCanBeReachedFromItsPresetView()
+        {
+            yield return LoadTrainer();
+            Assert.AreEqual(7, zones.Length);
+            int body = LayerMask.GetMask("PatientBody");
+            var centre = new Vector3(0f, 0.95f, 0f);
+
+            foreach (var zone in zones)
+            {
+                float yaw = OrbitCameraMath.PresetYaw(PresetFor(zone.Zone.PositionId));
+                var eye = centre + OrbitCameraMath.LocalOffset(yaw, StartPitch, StartDistance);
+                var direction = (zone.transform.position - eye).normalized;
+
+                Assert.IsTrue(Physics.Raycast(eye, direction, out var hit, 5f, body, QueryTriggerInteraction.Ignore), zone.name);
+                float radius = zone.GetComponent<SphereCollider>().radius;
+                Assert.Less(Vector3.Distance(hit.point, zone.transform.position), radius, $"{zone.name}: view blocked by {hit.collider.name}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryZonePlaysOneOfItsOwnClips()
+        {
+            yield return LoadTrainer();
+            driver.enabled = false;
+
+            foreach (var zone in zones)
+            {
+                driver.transform.position = zone.transform.position;
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForSecondsRealtime(0.3f);
+
+                Assert.AreSame(zone, controller.ActiveZone, zone.name);
+                var clip = player.ActiveSource.clip;
+                CollectionAssert.Contains(library.ClipsFor(zone.Zone).Select(c => c.AudioClip).ToList(), clip, zone.name);
+                Assert.AreEqual(zone.transform.position, player.ActiveSource.transform.position);
+            }
+            driver.transform.position = new Vector3(0f, 50f, 0f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.IsNull(controller.ActiveZone);
+        }
+
+        [UnityTest]
+        public IEnumerator QuizPanelDrivesARoundAndHidesTheAnswer()
+        {
+            yield return LoadTrainer();
+            var quiz = Object.FindAnyObjectByType<QuizController>();
+            var panel = Object.FindAnyObjectByType<QuizPanel>();
+            Assert.IsNotNull(quiz);
+            Assert.IsNotNull(panel);
+            Assert.IsTrue(panel.StartButton.gameObject.activeSelf);
+
+            panel.StartButton.onClick.Invoke();
+            Assert.AreEqual(16, quiz.Round.Count);
+            var clip = quiz.Round.Current;
+            StringAssert.Contains(clip.Zone.DisplayName, panel.Body);
+            StringAssert.DoesNotContain(clip.ClipId, panel.Body);
+            Assert.IsTrue(panel.AnswerButton(ClipLabel.Normal).interactable, "answers are open without listening");
+            Assert.IsFalse(panel.SubmitButton.interactable, "submit needs a selection");
+
+            panel.AnswerButton(clip.Label).onClick.Invoke();
+            Assert.IsTrue(panel.SubmitButton.interactable);
+            panel.SubmitButton.onClick.Invoke();
+            StringAssert.Contains("Correct", panel.Body);
+            Assert.IsTrue(panel.NextButton.gameObject.activeSelf);
+
+            panel.CancelButton.onClick.Invoke();
+            Assert.IsNull(quiz.Round);
+            Assert.IsTrue(panel.StartButton.gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator PressOnThePanelDoesNotPlaceTheStethoscope()
+        {
+            yield return LoadTrainer();
+            var panel = (RectTransform)Object.FindAnyObjectByType<QuizPanel>().transform;
+            // Stretch the panel over the patient so the press has a body behind it to hit.
+            panel.anchorMin = Vector2.zero;
+            panel.anchorMax = Vector2.one;
+            panel.sizeDelta = Vector2.zero;
+            var overBody = view.WorldToScreenPoint(zones.First(z => z.Zone.PositionId == "anterior-right").transform.position);
+
+            SetMouse(overBody, true);
+            yield return null;
+            yield return null;
+
+            Assert.IsFalse(driver.IsPlaced);
+        }
+
+        [UnityTest]
+        public IEnumerator StethoscopeStillWorksAfterVisitingTheAudioOnlyScene()
+        {
+            SceneManager.LoadScene("AudioOnlyBaseline", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+            yield return LoadTrainer();
+            yield return PlaceOnAnteriorRight();
+        }
+
+        [UnityTest]
+        public IEnumerator MouseDriverPlacesTheChestPieceOnTheBody()
+        {
+            yield return LoadTrainer();
+            yield return PlaceOnAnteriorRight();
+        }
+
+        IEnumerator PlaceOnAnteriorRight()
+        {
+            var zone = zones.First(z => z.Zone.PositionId == "anterior-right");
+            var restPosition = driver.transform.position;
+
+            var screen = view.WorldToScreenPoint(zone.transform.position);
+            SetMouse(screen, true);
+            yield return null;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            Assert.IsTrue(driver.IsPlaced);
+            Assert.Less(Vector3.Distance(driver.transform.position, zone.transform.position), 0.03f);
+            Assert.Greater(Vector3.Dot(driver.transform.forward, zone.transform.forward), 0.7f, "chest-piece must face the skin");
+            Assert.AreSame(zone, controller.ActiveZone);
+
+            SetMouse(screen, false);
+            yield return null;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+
+            Assert.IsFalse(driver.IsPlaced);
+            Assert.AreEqual(restPosition, driver.transform.position);
+            Assert.IsNull(controller.ActiveZone);
+        }
+    }
+}

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/Bootstrap.unity
+    guid: 1038f1066f0b245fb88f201343e6e5f6
+  - enabled: 1
+    path: Assets/_Project/Scenes/Trainer.unity
+    guid: 5e932b16fd44d4545b4c361695d48822
+  - enabled: 1
+    path: Assets/_Project/Scenes/AudioOnlyBaseline.unity
+    guid: 3c386805e32a74dda89aa45e947c0cb7
+  m_configObjects: {}

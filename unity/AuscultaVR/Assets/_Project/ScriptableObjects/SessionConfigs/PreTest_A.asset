@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97a710c9fb9e94c1da6ce357d2ce4642, type: 3}
+  m_Name: PreTest_A
+  m_EditorClassIdentifier: AuscultaVR.Runtime::AuscultaVR.Data.SessionConfig
+  configId: pretest-a-v1
+  condition: 1
+  sessionType: 1
+  displayName: Pre-test, set A
+  library: {fileID: 11400000, guid: 2060d3f01ace3444292bb4a657ec63ca, type: 2}
+  pool: {fileID: 11400000, guid: fac82ed1aa6fd4709b68eae41dab5a11, type: 2}
+  quiz:
+    questionCount: 12
+    balanceByLabel: 1
+    showFeedback: 0
+    maxReplaysPerQuestion: 2
+  selection:
+    mode: 1
+    useFixedSeed: 0
+    seed: 0
+    avoidImmediateRepeat: 1
+  playback:
+    volume: 1
+    fadeInSeconds: 0.03
+    fadeOutSeconds: 0.2
+  contact:
+    settleSeconds: 0.2
+    reentryGraceSeconds: 0.5
+    feedbackSeconds: 0.15
+    feedbackStrength: 0.4
+  showZoneMarkers: 1
