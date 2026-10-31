@@ -266,7 +266,7 @@ namespace AuscultaVR.Editor
             anatomyObject.transform.SetParent(content.transform, false);
             var chest = new GameObject("ChestCentre").transform;
             chest.SetParent(anatomyObject.transform, false);
-            chest.localPosition = patientResult.ChestCentre;
+            chest.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.07f, 0f);
             anatomyObject.AddComponent<AnatomyVisualController>().Configure(trainer, driver, mapping, PatientBuilder.Skeleton(patient),
                 PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, Action(actions, "CycleAnatomy"), caption);
             label.gameObject.AddComponent<WaveformView>().Configure(trainer, player, waveImage, waveCursor);
@@ -607,12 +607,6 @@ namespace AuscultaVR.Editor
                 Floor = TexturedMaterial("Floor", "terrazzo_tiles", new Vector2(3f, 3f), new Color(0.72f, 0.86f, 1f), true),
                 Wall = TexturedMaterial("Wall", "white_plaster_02", new Vector2(3f, 1.5f), new Color(0.90f, 0.93f, 0.93f), false),
             };
-            foreach (var part in new[] { m.Lung, m.Airway })
-            {
-                part.EnableKeyword("_EMISSION");
-                part.SetColor("_EmissionColor", Color.black);
-                part.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            }
             return m;
         }
 

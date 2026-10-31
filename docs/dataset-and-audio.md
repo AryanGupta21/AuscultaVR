@@ -71,6 +71,8 @@ area. Unknown codes reject the recording.
 | `posterior-left` / `-right` | upper back, between the shoulder blade and the spine |
 | `lateral-left` / `-right` | side of the chest below the armpit, placed slightly back so the arm does not cover it |
 
+Current coordinates, after the patient was replaced: `docs/visual-transformation-plan.md`.
+
 These points are a modelling choice, not recording sites: a clip from `Al` may have been recorded
 anywhere on the left front chest.
 

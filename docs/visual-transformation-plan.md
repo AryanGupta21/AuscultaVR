@@ -1,7 +1,8 @@
 # Visual transformation: audit, asset inventory and plan
 
-> **PROPOSED, 2026-10-31.** Milestones 0 and 1 of the visual brief. Nothing here has been downloaded,
-> installed or changed in Unity. Implementation waits for the decisions in the last section.
+> Plan approved 2026-10-31, with the decisions recorded as D12 in `CLAUDE.md`. Milestones 0 to 6 are
+> implemented on the `visual-transformation` branch; see "Status" at the end. Asset sources:
+> `third_party/SOURCES.md`.
 
 ## Safe starting point
 
@@ -122,3 +123,53 @@ recorded sound arose.
 - [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
 - [MakeHuman licence FAQ](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html)
 - [Poly Haven](https://polyhaven.com/)
+
+## Status (2026-10-31)
+
+| Milestone | State |
+|---|---|
+| 2 Patient, room | Done. Rocketbox `Male_Adult_01` posed seated, baked static. Room is procedural with CC0 surfaces |
+| 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
+| 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
+| 5 Stethoscope, markers | Done. Hover, completed and progress marker states were **not** built |
+| 6 UI | Partial. Palette, rounded panels, waveform and captions. No icons or redesigned results view |
+| 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
+
+**Where anatomy appears:** only in free listening. `AnatomyVisualController` closes everything when
+`TrainerController.IsFreeListening` is false; press **A** to cycle Body, Rib cage, Respiratory and
+Combined. The audio-only scene contains none of it. `AnatomyVisibilityTests` enforces this.
+
+**Waveform:** free listening only. It is also not shown after an answer in training, so both
+training conditions stay identical.
+
+### Zone coordinates
+
+Meaning, ids, audio mapping and log values are unchanged. Patient space, metres.
+
+| Zone | Before | Now |
+|---|---|---|
+| `trachea` | (0.000, 1.125, front of neck) | (0.000, 1.199, -0.001) |
+| `anterior-left` | (-0.090, 0.960, front) | (-0.093, 1.054, 0.063) |
+| `anterior-right` | (0.090, 0.960, front) | (0.093, 1.054, 0.064) |
+| `posterior-left` | (-0.085, 0.930, back) | (-0.093, 1.014, -0.192) |
+| `posterior-right` | (0.085, 0.930, back) | (0.093, 1.014, -0.192) |
+| `lateral-left` | (-side, 0.860, -0.030) | (-0.173, 0.914, -0.086) |
+| `lateral-right` | (side, 0.860, -0.030) | (0.160, 0.914, -0.086) |
+
+Automated checks confirm each zone plays its own clips and can be reached from its preset view.
+**Each zone still needs checking by a person.**
+
+### Limits
+
+- The patient has 7,436 triangles. It looks realistic at normal distance, not in close-up.
+- Clothing, not a gown: no suitable gown was available. The reveal opens the shirt.
+- Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
+  are scaled uniformly and sit at the top of the ribs. **Educational approximation, not medically
+  reviewed.** The zone to lobe table above is still a draft.
+- The highlight never shows where a recorded sound arose.
+- Pose is baked, so there is no breathing or other motion.
+- Audio level at the start view: the source is about 1.47 m away, so rolloff is **-3.3 dB** against
+  the 2D clip (calculated, from the 4 dB estimate before). Not measured at the headphones and not
+  compensated; a fix needs an approved method.
+- Frame rate not established: the Editor throttled itself while unfocused. Render thread time was
+  about 1.5 ms at 1316x889 on an Apple M4, with about 146,000 triangles in the anatomy view.

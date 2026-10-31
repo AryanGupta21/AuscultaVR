@@ -22,7 +22,8 @@ Updated 2026-10-31.
 Facts:
 
 - Phases 0 to 4 approved (Phases 2 to 4 on 2026-10-31); Phase 5 (session logging, audio-only
-  baseline) implemented, awaiting approval. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
+  baseline) implemented, awaiting approval. Visual transformation Milestones 0-6 on branch
+  `visual-transformation`; Milestone 7 waits for Phases 5 and 6. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
   assets git-ignored; P4 PCM). Run the import: menu AuscultaVR → Import Clips from Manifest.
 - Unity project `unity/AuscultaVR`: Unity 6000.6.6f1, URP 17.6.0, Input System 1.20.0 (new Input
   System only), Test Framework 1.8.0, MCP for Unity 10.3.0 (`com.coplaydev.unity-mcp`).
@@ -37,6 +38,8 @@ Facts:
   domain reload there breaks the running session with NullReferenceExceptions.
 - Editor code: `EditorSceneManager.OpenScene` unloads unused assets, so load assets after opening
   a scene. A prefab instance takes the prefab's name; rename it if later code looks it up.
+- Third-party assets: originals in `third_party/originals/` (git-ignored), record in
+  `third_party/SOURCES.md`.
 - Python: `tools/.venv` (3.12). Tests: `tools/.venv/bin/python -m pytest -q tools/tests`.
   Pipeline commands are in `README.md`.
 - Dataset facts and known issues are in `docs/dataset-and-audio.md`.

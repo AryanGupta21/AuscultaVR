@@ -107,6 +107,23 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
+        public IEnumerator ContactHighlightsTheMappedLobeOnly()
+        {
+            yield return LoadTrainer();
+            var mapped = GameObject.Find("Patient/PatientModel/RespiratorySystem/RightLung/right_upper").GetComponent<Renderer>();
+            var other = GameObject.Find("Patient/PatientModel/RespiratorySystem/LeftLung/left_upper").GetComponent<Renderer>();
+            yield return RestOnZone();
+
+            Assert.IsTrue(mapped.HasPropertyBlock(), "the zone's lobe must be highlighted");
+            Assert.IsFalse(other.HasPropertyBlock(), "the other side must not be");
+
+            driver.transform.position = new Vector3(0f, 50f, 0f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.IsFalse(mapped.HasPropertyBlock(), "the highlight must clear on lifting off");
+        }
+
+        [UnityTest]
         public IEnumerator WaveformShowsWhileFreeListening()
         {
             yield return LoadTrainer();

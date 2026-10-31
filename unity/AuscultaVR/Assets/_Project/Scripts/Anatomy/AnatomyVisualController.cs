@@ -34,7 +34,7 @@ namespace AuscultaVR.Anatomy
         static readonly int RevealSphere = Shader.PropertyToID("_RevealSphere");
         static readonly int RevealAmount = Shader.PropertyToID("_RevealAmount");
         static readonly int RevealSoftness = Shader.PropertyToID("_RevealSoftness");
-        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] TrainerController trainer;
         [SerializeField] StethoscopeMouseDriver stethoscope;
@@ -48,13 +48,13 @@ namespace AuscultaVR.Anatomy
 
         [Header("Reveal")]
         [SerializeField, Min(0.01f)] float radius = 0.11f;
-        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.25f;
+        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.21f;
         [SerializeField, Range(0.05f, 1f)] float softness = 0.16f;
         [Tooltip("Seconds to open or close.")]
         [SerializeField, Min(0.01f)] float fadeSeconds = 0.3f;
         [Tooltip("Seconds for the reveal to catch up with the stethoscope.")]
         [SerializeField, Min(0f)] float followSeconds = 0.06f;
-        [SerializeField, ColorUsage(false, true)] Color highlight = new Color(0.1f, 0.55f, 0.95f);
+        [SerializeField] Color highlightTint = new Color(0.30f, 0.62f, 0.90f);
 
         MaterialPropertyBlock block;
         Vector3 revealPosition;
@@ -157,7 +157,7 @@ namespace AuscultaVR.Anatomy
             ClearHighlight();
             if (!Allowed || mapping == null || !mapping.TryGet(zone, out var entry)) return;
             highlighted = entry;
-            SetEmission(entry, highlight);
+            SetHighlight(entry, true);
             if (caption != null) caption.text = entry.regionName + "  (approximate location)";
         }
 
@@ -165,12 +165,12 @@ namespace AuscultaVR.Anatomy
 
         void ClearHighlight()
         {
-            if (highlighted != null) SetEmission(highlighted, Color.black);
+            if (highlighted != null) SetHighlight(highlighted, false);
             highlighted = null;
             if (caption != null) caption.text = "";
         }
 
-        void SetEmission(AnatomyMappingSO.Entry entry, Color color)
+        void SetHighlight(AnatomyMappingSO.Entry entry, bool on)
         {
             foreach (var id in entry.structures)
             {
@@ -181,9 +181,9 @@ namespace AuscultaVR.Anatomy
                     {
                         // Renderers may already be gone while the scene unloads.
                         if (part == null) continue;
-                        part.GetPropertyBlock(block);
-                        block.SetColor(EmissionColor, color);
-                        part.SetPropertyBlock(block);
+                        block.Clear();
+                        block.SetColor(BaseColor, highlightTint);
+                        part.SetPropertyBlock(on ? block : null);
                     }
                 }
             }
