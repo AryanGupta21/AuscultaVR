@@ -34,6 +34,7 @@ namespace AuscultaVR.Anatomy
         static readonly int RevealSphere = Shader.PropertyToID("_RevealSphere");
         static readonly int RevealAmount = Shader.PropertyToID("_RevealAmount");
         static readonly int RevealSoftness = Shader.PropertyToID("_RevealSoftness");
+        static readonly int RevealOpacity = Shader.PropertyToID("_RevealOpacity");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] TrainerController trainer;
@@ -47,14 +48,16 @@ namespace AuscultaVR.Anatomy
         [SerializeField] Text caption;
 
         [Header("Reveal")]
-        [SerializeField, Min(0.01f)] float radius = 0.11f;
-        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.21f;
-        [SerializeField, Range(0.05f, 1f)] float softness = 0.16f;
+        [SerializeField, Min(0.01f)] float radius = 0.12f;
+        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.23f;
+        [SerializeField, Range(0.05f, 1f)] float softness = 0.42f;
+        [Tooltip("How far the skin opens at the centre; below 1 leaves a faint veil.")]
+        [SerializeField, Range(0f, 1f)] float maxOpacity = 0.93f;
         [Tooltip("Seconds to open or close.")]
         [SerializeField, Min(0.01f)] float fadeSeconds = 0.3f;
         [Tooltip("Seconds for the reveal to catch up with the stethoscope.")]
         [SerializeField, Min(0f)] float followSeconds = 0.06f;
-        [SerializeField] Color highlightTint = new Color(0.30f, 0.62f, 0.90f);
+        [SerializeField] Color highlightTint = new Color(0.46f, 0.62f, 0.78f);
 
         MaterialPropertyBlock block;
         Vector3 revealPosition;
@@ -140,6 +143,7 @@ namespace AuscultaVR.Anatomy
             Shader.SetGlobalVector(RevealSphere, new Vector4(revealPosition.x, revealPosition.y, revealPosition.z, whole ? wholeChestRadius : radius));
             Shader.SetGlobalFloat(RevealAmount, amount);
             Shader.SetGlobalFloat(RevealSoftness, softness);
+            Shader.SetGlobalFloat(RevealOpacity, maxOpacity);
         }
 
         void SetInternalsVisible(bool visible)

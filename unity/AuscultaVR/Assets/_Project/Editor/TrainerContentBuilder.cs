@@ -131,7 +131,8 @@ namespace AuscultaVR.Editor
             visual.SetParent(root.transform, false);
 
             // A Unity cylinder runs along Y; turn it so the disc faces +Z, the skin.
-            Disc("Diaphragm", visual, new Vector3(0f, 0f, -0.004f), 0.022f, 0.002f, m.Rubber);
+            Disc("Diaphragm", visual, new Vector3(0f, 0f, -0.003f), 0.021f, 0.0015f, m.Plastic);
+            Disc("RetainingRing", visual, new Vector3(0f, 0f, -0.005f), 0.0225f, 0.0025f, m.Rubber);
             Disc("ChestPiece", visual, new Vector3(0f, 0f, -0.012f), 0.021f, 0.006f, m.Metal);
 
             var tube = new GameObject("Tube");
@@ -147,9 +148,17 @@ namespace AuscultaVR.Editor
             var ring = new GameObject("PulseRing");
             ring.transform.SetParent(root.transform, false);
             ring.transform.localPosition = new Vector3(0f, 0f, -0.012f);
-            ring.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.027f, 0.031f, "PulseRing"));
+            ring.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.027f, 0.0295f, "PulseRing"));
             ring.AddComponent<MeshRenderer>().sharedMaterial = m.Pulse;
             ring.SetActive(false);
+
+            var shadow = new GameObject("ContactShadow");
+            shadow.transform.SetParent(visual, false);
+            shadow.transform.localPosition = new Vector3(0f, 0f, -0.0015f);
+            shadow.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.018f, 0.034f, "ContactShadowRing"));
+            var shadowRenderer = shadow.AddComponent<MeshRenderer>();
+            shadowRenderer.sharedMaterial = m.ContactShadow;
+            shadowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             var tip = new GameObject("Tip") { layer = tipLayer };
             tip.transform.SetParent(root.transform, false);
@@ -211,7 +220,7 @@ namespace AuscultaVR.Editor
             var orbitTarget = patientRoot.transform.Find("OrbitTarget");
             if (orbitTarget != null)
             {
-                orbitTarget.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.05f, 0f);
+                orbitTarget.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.01f, 0f);
                 orbitTarget.localRotation = Quaternion.identity;
             }
 
@@ -228,12 +237,12 @@ namespace AuscultaVR.Editor
             cameraData.renderPostProcessing = true;
             cameraData.renderShadows = true;
             PrefabUtility.RecordPrefabInstancePropertyModifications(cameraData);
-            LimitCamera(camera);
+            ConfigureCamera(camera, actions);
 
             var rest = new GameObject("StethoscopeRest").transform;
             rest.SetParent(content.transform, false);
-            rest.localPosition = new Vector3(0.24f, PatientBuilder.SeatHeight + 0.03f, -0.28f);
-            rest.localRotation = Quaternion.Euler(0f, 262f, 0f);
+            rest.localPosition = new Vector3(0.28f, PatientBuilder.SeatHeight + 0.03f, -0.36f);
+            rest.localRotation = Quaternion.Euler(90f, 0f, -80f);
 
             var stethoscope = (GameObject)PrefabUtility.InstantiatePrefab(stethoscopePrefab, content.transform);
             stethoscope.transform.SetPositionAndRotation(rest.position, rest.rotation);
@@ -243,7 +252,7 @@ namespace AuscultaVR.Editor
             var player = audioObject.AddComponent<ZoneAudioPlayer>();
 
             var catalog = FindSingle<SceneCatalogSO>();
-            var label = BuildHud(content.transform, out var panel, session, catalog, out var caption, out var waveImage, out var waveCursor);
+            var label = BuildHud(content.transform, out var panel, session, catalog, out var caption, out var waveImage, out var waveCursor, out var guideText, camera);
             BuildEventSystem(content.transform, actions);
 
             var driver = stethoscope.GetComponent<StethoscopeMouseDriver>();
@@ -270,29 +279,37 @@ namespace AuscultaVR.Editor
             anatomyObject.AddComponent<AnatomyVisualController>().Configure(trainer, driver, mapping, PatientBuilder.Skeleton(patient),
                 PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, Action(actions, "CycleAnatomy"), caption);
             label.gameObject.AddComponent<WaveformView>().Configure(trainer, player, waveImage, waveCursor);
+            label.gameObject.AddComponent<ControlGuide>().Configure(trainer, guideText);
+            anatomyObject.AddComponent<ZoneMarkerPresenter>().Configure(trainer, driver, patient.GetComponentsInChildren<ZoneTrigger>());
         }
 
-        static ContactLabel BuildHud(Transform parent, out QuizPanel panel, SessionConfig session, SceneCatalogSO catalog,
-            out Text caption, out RawImage waveImage, out RectTransform waveCursor)
-        {
-            var hud = new GameObject("TrainerHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            hud.transform.SetParent(parent, false);
-            hud.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = hud.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
+        const float PanelWidth = 286f;
+        const float PanelMargin = 14f;
 
-            var contact = HudText("ContactText", hud.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -24f), 26, FontStyle.Bold);
-            caption = HudText("AnatomyCaption", hud.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -58f), 16, FontStyle.Normal);
-            HudText("HintText", hud.transform, new Vector2(0.5f, 0f), new Vector2(-150f, 20f), 14, FontStyle.Normal).text =
-                "Hold left mouse on the body to listen  ·  Right-drag orbit  ·  Scroll zoom  ·  1–4 views  ·  Z zones  ·  A anatomy  ·  N new patient";
+        static ContactLabel BuildHud(Transform parent, out QuizPanel panel, SessionConfig session, SceneCatalogSO catalog,
+            out Text caption, out RawImage waveImage, out RectTransform waveCursor, out Text guide, Camera camera)
+        {
+            var hud = HudCanvas(parent);
+
+            // Everything except the panel lives in the space left of it.
+            var view = new GameObject("Viewport", typeof(RectTransform)).GetComponent<RectTransform>();
+            view.SetParent(hud.transform, false);
+            view.anchorMin = Vector2.zero;
+            view.anchorMax = Vector2.one;
+            view.offsetMin = Vector2.zero;
+            view.offsetMax = new Vector2(-(PanelWidth + PanelMargin * 2f), 0f);
+
+            var contact = HudText("ContactText", view, new Vector2(0f, 1f), new Vector2(PanelMargin + 4f, -PanelMargin), 20, FontStyle.Bold);
+            caption = HudText("AnatomyCaption", view, new Vector2(0f, 1f), new Vector2(PanelMargin + 4f, -PanelMargin - 30f), 13, FontStyle.Normal);
+            contact.alignment = TextAnchor.MiddleLeft;
+            caption.alignment = TextAnchor.MiddleLeft;
 
             var wave = new GameObject("Waveform", typeof(RectTransform), typeof(RawImage));
-            wave.transform.SetParent(hud.transform, false);
+            wave.transform.SetParent(view, false);
             var waveRect = wave.GetComponent<RectTransform>();
             waveRect.anchorMin = waveRect.anchorMax = waveRect.pivot = new Vector2(0.5f, 0f);
-            waveRect.anchoredPosition = new Vector2(-150f, 50f);
-            waveRect.sizeDelta = new Vector2(520f, 84f);
+            waveRect.anchoredPosition = new Vector2(0f, 52f);
+            waveRect.sizeDelta = new Vector2(460f, 64f);
             waveImage = wave.GetComponent<RawImage>();
             waveImage.raycastTarget = false;
             var cursorObject = new GameObject("Cursor", typeof(RectTransform), typeof(Image));
@@ -302,35 +319,73 @@ namespace AuscultaVR.Editor
             cursorObject.GetComponent<Image>().color = UiAccent;
             cursorObject.GetComponent<Image>().raycastTarget = false;
 
+            var guideBar = new GameObject("ControlGuide", typeof(RectTransform), typeof(Image));
+            guideBar.transform.SetParent(view, false);
+            var barRect = guideBar.GetComponent<RectTransform>();
+            barRect.anchorMin = barRect.anchorMax = barRect.pivot = new Vector2(0.5f, 0f);
+            barRect.anchoredPosition = new Vector2(0f, PanelMargin);
+            barRect.sizeDelta = new Vector2(760f, 28f);
+            var barImage = guideBar.GetComponent<Image>();
+            barImage.sprite = RoundedSprite();
+            barImage.type = Image.Type.Sliced;
+            barImage.color = new Color(UiPanel.r, UiPanel.g, UiPanel.b, 0.72f);
+            barImage.raycastTarget = false;
+            guide = PanelText("Text", guideBar.transform, 12, FontStyle.Normal, 0f);
+            guide.alignment = TextAnchor.MiddleCenter;
+            guide.color = new Color(0.84f, 0.88f, 0.91f);
+            guide.supportRichText = true;
+            guide.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var guideRect = guide.rectTransform;
+            guideRect.anchorMin = Vector2.zero;
+            guideRect.anchorMax = Vector2.one;
+            guideRect.offsetMin = guideRect.offsetMax = Vector2.zero;
+
             var label = hud.AddComponent<ContactLabel>();
             label.Configure(contact);
             panel = BuildQuizPanel(hud.transform, "Free listening", new[] { session }, "Audio-only sessions", false);
+            view.gameObject.AddComponent<PanelViewportShift>().Configure(camera, (RectTransform)panel.transform);
             return label;
+        }
+
+        /// <summary>Expand scaling keeps the whole 1280x720 layout on screen at any window shape.</summary>
+        static GameObject HudCanvas(Transform parent)
+        {
+            var hud = new GameObject("TrainerHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            hud.transform.SetParent(parent, false);
+            hud.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = hud.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            return hud;
         }
 
         static QuizPanel BuildQuizPanel(Transform parent, string idleTitle, SessionConfig[] sessions, string switchLabel, bool withPlay)
         {
-            var go = new GameObject("QuizPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+            var go = new GameObject("QuizPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(Outline));
             go.transform.SetParent(parent, false);
             var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(1f, 0f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-12f, 0f);
-            rect.sizeDelta = new Vector2(290f, -24f);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-PanelMargin, -PanelMargin);
+            rect.sizeDelta = new Vector2(PanelWidth, 0f);
+            go.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var outline = go.GetComponent<Outline>();
+            outline.effectColor = new Color(0.55f, 0.68f, 0.76f, 0.22f);
+            outline.effectDistance = new Vector2(1f, -1f);
             var background = go.GetComponent<Image>();
             background.sprite = RoundedSprite();
             background.type = Image.Type.Sliced;
             background.color = UiPanel;
             var layout = go.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(18, 18, 20, 20);
-            layout.spacing = 8f;
+            layout.padding = new RectOffset(16, 16, 16, 16);
+            layout.spacing = 7f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandHeight = false;
 
-            var title = PanelText("Title", go.transform, 22, FontStyle.Bold, 34f);
-            var body = PanelText("Body", go.transform, 17, FontStyle.Normal, 120f);
+            var title = PanelText("Title", go.transform, 19, FontStyle.Bold, 28f);
+            var body = PanelText("Body", go.transform, 14, FontStyle.Normal, 76f);
+            body.color = new Color(0.82f, 0.87f, 0.90f);
             var code = PanelInput("ParticipantCode", go.transform, "Participant code, e.g. P001");
             var play = withPlay ? PanelButton("Play", go.transform, "Play") : null;
             var answers = new[]
@@ -369,7 +424,7 @@ namespace AuscultaVR.Editor
         {
             var go = new GameObject(buttonName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().minHeight = 40f;
+            go.GetComponent<LayoutElement>().minHeight = 34f;
             var image = go.GetComponent<Image>();
             image.sprite = RoundedSprite();
             image.type = Image.Type.Sliced;
@@ -384,7 +439,7 @@ namespace AuscultaVR.Editor
             button.colors = colors;
             button.targetGraphic = image;
 
-            var text = PanelText("Text", go.transform, 16, FontStyle.Normal, 0f);
+            var text = PanelText("Text", go.transform, 14, FontStyle.Normal, 0f);
             text.text = caption;
             text.alignment = TextAnchor.MiddleCenter;
             var rect = text.rectTransform;
@@ -398,7 +453,7 @@ namespace AuscultaVR.Editor
         {
             var go = new GameObject(fieldName, typeof(RectTransform), typeof(Image), typeof(InputField), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().minHeight = 40f;
+            go.GetComponent<LayoutElement>().minHeight = 34f;
             var fieldImage = go.GetComponent<Image>();
             fieldImage.sprite = RoundedSprite();
             fieldImage.type = Image.Type.Sliced;
@@ -496,17 +551,10 @@ namespace AuscultaVR.Editor
             var player = audioObject.AddComponent<ZoneAudioPlayer>();
             player.Configure(false);
 
-            var hud = new GameObject("TrainerHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            hud.transform.SetParent(content.transform, false);
-            hud.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = hud.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
+            var hud = HudCanvas(content.transform);
             var panel = BuildQuizPanel(hud.transform, "Audio-only sessions", sessions, "Back to 3D trainer", true);
             var rect = (RectTransform)panel.transform;
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(420f, 0f);
 
@@ -590,24 +638,37 @@ namespace AuscultaVR.Editor
                 SkinBody = RevealMaterial("SkinBody", Rocketbox + "body_color.png", Rocketbox + "body_normal.png"),
                 SkinHead = RevealMaterial("SkinHead", Rocketbox + "head_color.png", Rocketbox + "head_normal.png"),
                 Hair = CutoutMaterial("Hair", Rocketbox + "opacity_color.png"),
-                Bone = LitMaterial("Bone", new Color(0.86f, 0.82f, 0.72f), 0.35f),
+                Bone = LitMaterial("Bone", new Color(0.84f, 0.80f, 0.71f), 0.3f),
                 Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
-                Marker = MarkerMaterial("ZoneMarker", new Color(0.35f, 0.80f, 0.88f, 0.55f)),
-                Pulse = UnlitMaterial("ContactPulse", new Color(0.35f, 0.85f, 0.95f, 0.9f)),
-                Mattress = LitMaterial("Mattress", new Color(0.20f, 0.31f, 0.36f), 0.22f),
+                Marker = MarkerMaterial("ZoneMarker", new Color(0.72f, 0.82f, 0.86f, 0.5f)),
+                Pulse = UnlitMaterial("ContactPulse", new Color(0.70f, 0.88f, 0.92f, 0.7f)),
+                Upholstery = LitMaterial("Upholstery", new Color(0.17f, 0.27f, 0.33f), 0.34f),
+                Panel = LitMaterial("WallPanel", new Color(0.62f, 0.67f, 0.71f), 0.35f),
+                Skirting = LitMaterial("Skirting", new Color(0.34f, 0.39f, 0.43f), 0.3f),
+                Warning = LitMaterial("SharpsBin", new Color(0.86f, 0.70f, 0.18f), 0.4f),
+                Glass = LitMaterial("TintedGlass", new Color(0.62f, 0.72f, 0.76f), 0.82f),
+                ContactShadow = MarkerMaterial("ContactShadow", new Color(0.02f, 0.03f, 0.05f, 0.34f)),
                 Paper = LitMaterial("CouchPaper", new Color(0.93f, 0.93f, 0.90f), 0.2f),
-                Metal = LitMaterial("Metal", new Color(0.74f, 0.76f, 0.79f), 0.72f, 0.95f),
-                Rubber = LitMaterial("Rubber", new Color(0.05f, 0.055f, 0.065f), 0.45f),
-                Plastic = LitMaterial("Plastic", new Color(0.86f, 0.88f, 0.89f), 0.45f),
+                Metal = LitMaterial("Metal", new Color(0.70f, 0.72f, 0.75f), 0.62f, 0.8f),
+                Rubber = LitMaterial("Rubber", new Color(0.06f, 0.065f, 0.075f), 0.32f),
+                Plastic = LitMaterial("Plastic", new Color(0.84f, 0.86f, 0.87f), 0.38f),
                 Cabinet = LitMaterial("Cabinet", new Color(0.80f, 0.83f, 0.85f), 0.4f),
                 Ceiling = LitMaterial("Ceiling", new Color(0.92f, 0.92f, 0.91f), 0.2f),
-                Screen = LitMaterial("Screen", new Color(0.03f, 0.04f, 0.05f), 0.55f),
-                LampGlow = EmissiveMaterial("LampGlow", new Color(1f, 0.97f, 0.92f) * 3f),
-                Floor = TexturedMaterial("Floor", "terrazzo_tiles", new Vector2(3f, 3f), new Color(0.72f, 0.86f, 1f), true),
+                Screen = LitMaterial("Screen", new Color(0.03f, 0.04f, 0.05f), 0.7f),
+                LampGlow = EmissiveMaterial("LampGlow", new Color(1f, 0.98f, 0.94f) * 1.6f),
+                Floor = TexturedMaterial("Floor", "terrazzo_tiles", new Vector2(3f, 3f), new Color(0.74f, 0.86f, 0.98f), true),
                 Wall = TexturedMaterial("Wall", "white_plaster_02", new Vector2(3f, 1.5f), new Color(0.90f, 0.93f, 0.93f), false),
             };
             return m;
+        }
+
+        /// <summary>Uses the painted gown textures, once GownPainter has written them.</summary>
+        internal static void ApplyGown(Material body)
+        {
+            body.SetTexture("_BaseMap", Texture(GownPainter.ColorPath));
+            body.SetTexture("_BumpMap", Texture(GownPainter.NormalPath, true));
+            EditorUtility.SetDirty(body);
         }
 
         static Texture2D Texture(string path, bool normal = false)
@@ -626,7 +687,7 @@ namespace AuscultaVR.Editor
             var material = GetOrCreateMaterial(materialName, "AuscultaVR/RevealLit");
             material.SetTexture("_BaseMap", Texture(colorPath));
             material.SetTexture("_BumpMap", Texture(normalPath, true));
-            material.SetFloat("_Smoothness", 0.32f);
+            material.SetFloat("_Smoothness", 0.26f);
             material.EnableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(material);
             return material;
@@ -637,8 +698,14 @@ namespace AuscultaVR.Editor
             var material = GetOrCreateMaterial(materialName, LitShader);
             material.SetTexture("_BaseMap", Texture(path));
             material.SetFloat("_AlphaClip", 1f);
-            material.SetFloat("_Cutoff", 0.4f);
-            material.SetFloat("_Smoothness", 0.25f);
+            material.SetFloat("_Cutoff", 0.5f);
+            material.SetFloat("_AlphaToMask", 1f);
+            // Hair cards have unreliable normals, so room reflections show as bright flecks.
+            material.SetFloat("_EnvironmentReflections", 0f);
+            material.SetFloat("_SpecularHighlights", 0f);
+            material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            material.SetFloat("_Smoothness", 0.18f);
             material.SetFloat("_Cull", 0f);
             material.EnableKeyword("_ALPHATEST_ON");
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
@@ -678,27 +745,37 @@ namespace AuscultaVR.Editor
             return material;
         }
 
+        /// <summary>Two-section examination couch with a raised backrest; the patient sits on the seat section.</summary>
         static GameObject BuildCouch(Materials m)
         {
             float top = PatientBuilder.SeatHeight;
+            const float thickness = 0.09f, width = 0.74f, depthZ = -0.2f;
             var root = new GameObject("ExamCouch");
-            CouchBox("Mattress", root.transform, new Vector3(0f, top - 0.05f, -0.2f), new Vector3(1.9f, 0.1f, 0.75f), 0.04f, m.Mattress);
-            CouchBox("Paper", root.transform, new Vector3(0.1f, top + 0.002f, -0.2f), new Vector3(1.6f, 0.006f, 0.52f), 0.002f, m.Paper);
-            CouchBox("Pillow", root.transform, new Vector3(-0.72f, top + 0.05f, -0.2f), new Vector3(0.36f, 0.1f, 0.56f), 0.045f, m.Paper);
-            CouchBox("Frame", root.transform, new Vector3(0f, top - 0.13f, -0.2f), new Vector3(1.8f, 0.06f, 0.66f), 0.012f, m.Plastic);
-            foreach (float x in new[] { -0.8f, 0.8f })
-            {
-                foreach (float z in new[] { -0.45f, 0.05f })
-                {
-                    var leg = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    leg.name = "Leg";
-                    Object.DestroyImmediate(leg.GetComponent<Collider>());
-                    leg.transform.SetParent(root.transform, false);
-                    leg.transform.localPosition = new Vector3(x, (top - 0.16f) / 2f, z);
-                    leg.transform.localScale = new Vector3(0.05f, (top - 0.16f) / 2f, 0.05f);
-                    leg.GetComponent<MeshRenderer>().sharedMaterial = m.Metal;
-                }
-            }
+
+            CouchBox("SeatCushion", root.transform, new Vector3(0.28f, top - thickness / 2f, depthZ), new Vector3(1.32f, thickness, width), 0.04f, m.Upholstery);
+            CouchBox("SeatBoard", root.transform, new Vector3(0.28f, top - thickness - 0.012f, depthZ), new Vector3(1.28f, 0.024f, width - 0.04f), 0.008f, m.Plastic);
+            CouchBox("Paper", root.transform, new Vector3(0.28f, top + 0.001f, depthZ), new Vector3(1.3f, 0.004f, 0.54f), 0.0015f, m.Paper);
+
+            // The backrest hinges at the seat's head end and lifts towards -X.
+            var back = new GameObject("Backrest").transform;
+            back.SetParent(root.transform, false);
+            back.localPosition = new Vector3(-0.38f, top - thickness / 2f, depthZ);
+            back.localRotation = Quaternion.Euler(0f, 0f, -32f);
+            CouchBox("BackCushion", back, new Vector3(-0.34f, 0f, 0f), new Vector3(0.68f, thickness, width), 0.04f, m.Upholstery);
+            CouchBox("BackBoard", back, new Vector3(-0.34f, -thickness / 2f - 0.012f, 0f), new Vector3(0.64f, 0.024f, width - 0.04f), 0.008f, m.Plastic);
+            CouchBox("Headrest", back, new Vector3(-0.56f, 0.075f, 0f), new Vector3(0.26f, 0.06f, 0.5f), 0.028f, m.Paper);
+
+            CouchBox("Chassis", root.transform, new Vector3(0.1f, top - thickness - 0.06f, depthZ), new Vector3(1.5f, 0.07f, 0.52f), 0.012f, m.Metal);
+            CouchBox("Column", root.transform, new Vector3(0.1f, (top - thickness - 0.08f) / 2f + 0.06f, depthZ), new Vector3(0.3f, top - thickness - 0.16f, 0.3f), 0.02f, m.Plastic);
+            CouchBox("BaseFrame", root.transform, new Vector3(0.1f, 0.05f, depthZ), new Vector3(1.5f, 0.04f, 0.62f), 0.012f, m.Metal);
+            foreach (float x in new[] { -0.6f, 0.8f })
+                foreach (float z in new[] { depthZ - 0.28f, depthZ + 0.28f })
+                    CouchCylinder("Caster", root.transform, new Vector3(x, 0.03f, z), new Vector3(0.06f, 0.015f, 0.06f), Quaternion.Euler(90f, 0f, 0f), m.Rubber);
+            foreach (float z in new[] { depthZ - width / 2f - 0.02f, depthZ + width / 2f + 0.02f })
+                CouchBox("SideRail", root.transform, new Vector3(0.28f, top - 0.05f, z), new Vector3(1.1f, 0.02f, 0.012f), 0.005f, m.Metal);
+            CouchCylinder("PaperRoll", root.transform, new Vector3(0.98f, top - 0.03f, depthZ), new Vector3(0.1f, 0.3f, 0.1f), Quaternion.Euler(90f, 0f, 0f), m.Paper);
+            CouchCylinder("RollCore", root.transform, new Vector3(0.98f, top - 0.03f, depthZ), new Vector3(0.018f, 0.36f, 0.018f), Quaternion.Euler(90f, 0f, 0f), m.Metal);
+
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/ExamCouch.prefab");
             Object.DestroyImmediate(root);
             return prefab;
@@ -711,6 +788,18 @@ namespace AuscultaVR.Editor
             go.transform.localPosition = position;
             go.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.RoundedBox(size, radius, "Couch" + boxName));
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        static void CouchCylinder(string partName, Transform parent, Vector3 position, Vector3 scale, Quaternion rotation, Material material)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = partName;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localRotation = rotation;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         /// <summary>Draft mapping, pending medical review; see docs/visual-transformation-plan.md.</summary>
@@ -747,10 +836,19 @@ namespace AuscultaVR.Editor
             return mapping;
         }
 
-        static void LimitCamera(Camera camera)
+        static void ConfigureCamera(Camera camera, List<InputActionReference> actions)
         {
             var controller = new SerializedObject(camera.GetComponent<OrbitCameraController>());
-            controller.FindProperty("maxDistance").floatValue = 2.2f;
+            // A longer lens from further back keeps hands and shoulders in proportion.
+            camera.fieldOfView = 41f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(camera);
+            controller.FindProperty("maxDistance").floatValue = 2.45f;
+            controller.FindProperty("minDistance").floatValue = 0.7f;
+            controller.FindProperty("startYaw").floatValue = 338f;
+            controller.FindProperty("startPitch").floatValue = 7f;
+            controller.FindProperty("startDistance").floatValue = 1.85f;
+            controller.FindProperty("smoothTime").floatValue = 0.2f;
+            controller.FindProperty("viewFull").objectReferenceValue = Action(actions, "ViewFull");
             controller.ApplyModifiedProperties();
         }
 

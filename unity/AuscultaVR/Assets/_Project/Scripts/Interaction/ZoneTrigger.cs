@@ -12,6 +12,7 @@ namespace AuscultaVR.Interaction
         [SerializeField] Renderer marker;
 
         public AuscultationZoneSO Zone => zone;
+        public Renderer Marker => marker;
 
         /// <summary>Where the sound of this zone comes from.</summary>
         public Vector3 SoundPosition => transform.position;

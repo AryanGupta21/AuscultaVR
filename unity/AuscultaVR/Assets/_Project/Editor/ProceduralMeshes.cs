@@ -11,13 +11,13 @@ namespace AuscultaVR.Editor
         const int TubeSides = 12;
         const int SamplesPerSegment = 5;
 
-        /// <summary>Tubing from the chest-piece back towards the listener, staying low enough to lie on the couch.</summary>
+        /// <summary>Tubing that leaves the chest-piece and hangs down under its own weight.</summary>
         public static Mesh StethoscopeTube()
         {
             var path = new[]
             {
-                new Vector3(0f, 0f, -0.03f), new Vector3(0f, 0.02f, -0.1f), new Vector3(0.04f, 0.05f, -0.24f),
-                new Vector3(0.09f, 0.08f, -0.38f), new Vector3(0.06f, 0.1f, -0.5f),
+                new Vector3(0f, 0f, -0.03f), new Vector3(0f, -0.03f, -0.07f), new Vector3(0.02f, -0.1f, -0.11f),
+                new Vector3(0.05f, -0.2f, -0.13f), new Vector3(0.05f, -0.31f, -0.13f),
             };
             float[] radii = { 0.0045f, 0.0045f, 0.0045f, 0.0045f, 0.0045f };
             var mesh = Tube(path, radii);
@@ -28,8 +28,8 @@ namespace AuscultaVR.Editor
         /// <summary>The two metal ear tubes and tips, joined to the end of the tubing.</summary>
         public static Mesh StethoscopeEarTubes()
         {
-            var left = new[] { new Vector3(0.06f, 0.1f, -0.5f), new Vector3(0.03f, 0.1f, -0.57f), new Vector3(-0.01f, 0.1f, -0.66f), new Vector3(0.01f, 0.1f, -0.7f) };
-            var right = new[] { new Vector3(0.06f, 0.1f, -0.5f), new Vector3(0.1f, 0.1f, -0.57f), new Vector3(0.14f, 0.1f, -0.66f), new Vector3(0.11f, 0.1f, -0.7f) };
+            var left = new[] { new Vector3(0.05f, -0.31f, -0.13f), new Vector3(0.02f, -0.37f, -0.13f), new Vector3(-0.01f, -0.44f, -0.13f), new Vector3(0.01f, -0.47f, -0.13f) };
+            var right = new[] { new Vector3(0.05f, -0.31f, -0.13f), new Vector3(0.08f, -0.37f, -0.13f), new Vector3(0.11f, -0.44f, -0.13f), new Vector3(0.09f, -0.47f, -0.13f) };
             float[] radii = { 0.0035f, 0.0025f, 0.0025f, 0.005f };
             return Combine("StethoscopeEarTubes", Tube(left, radii), Tube(right, radii));
         }

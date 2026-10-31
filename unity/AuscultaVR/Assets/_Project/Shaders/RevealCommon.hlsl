@@ -7,6 +7,9 @@ float4 _RevealSphere;
 float _RevealAmount;
 // Share of the radius used for the soft edge.
 float _RevealSoftness;
+// How far the surface opens at the centre. Below 1 a faint veil of skin remains, so it reads as
+// seeing through the body rather than a hole cut in it.
+float _RevealOpacity;
 
 // 1 at the centre of the reveal, 0 outside it.
 float RevealMask(float3 positionWS)
@@ -14,7 +17,7 @@ float RevealMask(float3 positionWS)
     if (_RevealAmount <= 0.0) return 0.0;
     float radius = max(_RevealSphere.w, 0.0001);
     float distanceToCentre = distance(positionWS, _RevealSphere.xyz);
-    return smoothstep(radius, radius * (1.0 - _RevealSoftness), distanceToCentre) * _RevealAmount;
+    return smoothstep(radius, radius * (1.0 - _RevealSoftness), distanceToCentre) * _RevealAmount * _RevealOpacity;
 }
 
 // Dithered cut: stays opaque, so there is no transparency sorting.

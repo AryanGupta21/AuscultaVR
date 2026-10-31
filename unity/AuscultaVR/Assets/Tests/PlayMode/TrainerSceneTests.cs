@@ -19,9 +19,6 @@ namespace AuscultaVR.Tests
     /// <summary>Exercises the real Trainer scene and imported clips.</summary>
     public class TrainerSceneTests
     {
-        const float StartDistance = 1.6f;
-        const float StartPitch = 20f;
-
         ZoneTrigger[] zones;
         TrainerController controller;
         StethoscopeMouseDriver driver;
@@ -95,6 +92,23 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
+        public IEnumerator EveryZoneCanBeReachedThroughTheRealCamera()
+        {
+            yield return LoadTrainer();
+            yield return new WaitForSecondsRealtime(0.1f);
+            int body = LayerMask.GetMask("PatientBody");
+            var orbit = view.GetComponent<OrbitCameraController>();
+            foreach (var zone in zones)
+            {
+                orbit.SetPreset(PresetFor(zone.Zone.PositionId));
+                yield return new WaitForSecondsRealtime(0.7f);
+                var ray = view.ScreenPointToRay(view.WorldToScreenPoint(zone.transform.position));
+                Assert.IsTrue(Physics.Raycast(ray, out var hit, 5f, body), zone.name);
+                Assert.Less(Vector3.Distance(hit.point, zone.transform.position), zone.GetComponent<SphereCollider>().radius, zone.name);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryZoneCanBeReachedFromItsPresetView()
         {
             yield return LoadTrainer();
@@ -105,7 +119,8 @@ namespace AuscultaVR.Tests
             foreach (var zone in zones)
             {
                 float yaw = OrbitCameraMath.PresetYaw(PresetFor(zone.Zone.PositionId));
-                var eye = centre + OrbitCameraMath.LocalOffset(yaw, StartPitch, StartDistance);
+                var preset = PresetFor(zone.Zone.PositionId);
+                var eye = centre + OrbitCameraMath.LocalOffset(yaw, OrbitCameraMath.PresetPitch(preset), OrbitCameraMath.PresetDistance(preset));
                 var direction = (zone.transform.position - eye).normalized;
 
                 Assert.IsTrue(Physics.Raycast(eye, direction, out var hit, 5f, body, QueryTriggerInteraction.Ignore), zone.name);

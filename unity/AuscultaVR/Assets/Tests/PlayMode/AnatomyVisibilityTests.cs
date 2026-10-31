@@ -147,6 +147,78 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
+        public IEnumerator ControlGuideHidesAnatomyDuringASession()
+        {
+            yield return LoadTrainer();
+            yield return null;
+            var guide = Object.FindAnyObjectByType<ControlGuide>();
+            StringAssert.Contains("Anatomy", guide.Current);
+
+            quiz.StartQuiz();
+            yield return null;
+            StringAssert.DoesNotContain("Anatomy", guide.Current);
+            StringAssert.Contains("Stethoscope", guide.Current);
+
+            quiz.Close();
+            yield return null;
+            StringAssert.Contains("Anatomy", guide.Current);
+        }
+
+        [UnityTest]
+        public IEnumerator MarkersShowOnlyPlainStateDuringASession()
+        {
+            yield return LoadTrainer();
+            var markers = Object.FindAnyObjectByType<ZoneMarkerPresenter>();
+            yield return RestOnZone();
+            Assert.AreEqual(ZoneMarkerPresenter.MarkerState.Active, markers.StateOf(zone));
+
+            quiz.StartQuiz();
+            yield return null;
+            Assert.AreEqual(ZoneMarkerPresenter.MarkerState.Default, markers.StateOf(zone));
+        }
+
+        [UnityTest]
+        public IEnumerator VisitedZoneIsMarkedCompletedInFreeListening()
+        {
+            yield return LoadTrainer();
+            var markers = Object.FindAnyObjectByType<ZoneMarkerPresenter>();
+            yield return RestOnZone();
+            driver.transform.position = new Vector3(0f, 50f, 0f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(ZoneMarkerPresenter.MarkerState.Completed, markers.StateOf(zone));
+        }
+
+        [UnityTest]
+        public IEnumerator PanelStaysInsideTheWindow()
+        {
+            yield return LoadTrainer();
+            yield return null;
+            var panel = (RectTransform)Object.FindAnyObjectByType<QuizPanel>().transform;
+            quiz.StartQuiz();
+            yield return null;
+            yield return null;
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            Assert.GreaterOrEqual(corners[0].y, 0f);
+            Assert.LessOrEqual(corners[1].y, Screen.height);
+            Assert.GreaterOrEqual(corners[0].x, 0f);
+            Assert.LessOrEqual(corners[2].x, Screen.width);
+        }
+
+        [UnityTest]
+        public IEnumerator PatientSitsCentredLeftOfThePanel()
+        {
+            yield return LoadTrainer();
+            yield return new WaitForSecondsRealtime(0.1f);
+            var panel = (RectTransform)Object.FindAnyObjectByType<QuizPanel>().transform;
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            var chest = Camera.main.WorldToScreenPoint(GameObject.Find("Patient/OrbitTarget").transform.position);
+            Assert.AreEqual(corners[0].x / 2f, chest.x, Screen.width * 0.03f, "the target must be in the middle of the free space");
+        }
+
+        [UnityTest]
         public IEnumerator AudioOnlySceneHasNoAnatomyOrWaveform()
         {
             SceneManager.LoadScene("AudioOnlyBaseline", LoadSceneMode.Single);

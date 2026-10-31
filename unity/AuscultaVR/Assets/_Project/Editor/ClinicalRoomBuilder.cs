@@ -8,14 +8,15 @@ namespace AuscultaVR.Editor
     /// <summary>Materials shared by the patient and room.</summary>
     sealed class Materials
     {
-        public Material SkinBody, SkinHead, Hair, Bone, Lung, Airway, Marker, Pulse;
-        public Material Mattress, Paper, Metal, Rubber, Plastic, Floor, Wall, Ceiling, Cabinet, Screen, LampGlow;
+        public Material SkinBody, SkinHead, Hair, Bone, Lung, Airway, Marker, Pulse, ContactShadow;
+        public Material Upholstery, Paper, Metal, Rubber, Plastic, Floor, Wall, Ceiling, Cabinet, Screen, LampGlow;
+        public Material Panel, Skirting, Warning, Glass;
     }
 
     /// <summary>
-    /// A plain examination room: floor, walls, ceiling, one cabinet, a wall monitor and an exam
-    /// lamp, each generated here with CC0 Poly Haven surfaces. No free couch or room model with a
-    /// clear licence was found, so these are procedural.
+    /// A respiratory examination room: an equipment rail with oxygen outlet, a wall-mounted patient
+    /// monitor (off: no invented vital signs), storage cabinet, exam lamp, door and ceiling panels,
+    /// generated here with CC0 Poly Haven surfaces. No free model with a clear licence was found.
     /// </summary>
     static class ClinicalRoomBuilder
     {
@@ -33,34 +34,108 @@ namespace AuscultaVR.Editor
             Slab("Wall_Front", room, new Vector3(0f, Height / 2f, HalfWidth), new Vector3(HalfWidth * 2f, Height, 0.1f), m.Wall);
             Slab("Wall_Left", room, new Vector3(-HalfWidth, Height / 2f, 0f), new Vector3(0.1f, Height, HalfWidth * 2f), m.Wall);
             Slab("Wall_Right", room, new Vector3(HalfWidth, Height / 2f, 0f), new Vector3(0.1f, Height, HalfWidth * 2f), m.Wall);
+            Skirting(room, m);
+            CeilingPanels(room, m);
 
+            EquipmentRail(room, m);
+            Monitor(room, m);
+            Cabinet(room, m);
+            Door(room, m);
+            Lamp(room, m);
+        }
+
+        static void Skirting(Transform room, Materials m)
+        {
+            const float height = 0.1f, depth = 0.015f;
+            float inner = HalfWidth - 0.05f;
+            Slab("Skirt_Back", room, new Vector3(0f, height / 2f, -inner + depth / 2f), new Vector3(inner * 2f, height, depth), m.Skirting);
+            Slab("Skirt_Front", room, new Vector3(0f, height / 2f, inner - depth / 2f), new Vector3(inner * 2f, height, depth), m.Skirting);
+            Slab("Skirt_Left", room, new Vector3(-inner + depth / 2f, height / 2f, 0f), new Vector3(depth, height, inner * 2f), m.Skirting);
+            Slab("Skirt_Right", room, new Vector3(inner - depth / 2f, height / 2f, 0f), new Vector3(depth, height, inner * 2f), m.Skirting);
+        }
+
+        static void CeilingPanels(Transform room, Materials m)
+        {
+            foreach (var x in new[] { -1.1f, 1.1f })
+                foreach (var z in new[] { -1.0f, 1.0f })
+                    Slab("CeilingPanel", room, new Vector3(x, Height - 0.008f, z), new Vector3(1.15f, 0.016f, 0.58f), m.LampGlow);
+        }
+
+        /// <summary>Medical rail behind the couch: oxygen outlet and flowmeter, suction jar, sharps bin.</summary>
+        static void EquipmentRail(Transform room, Materials m)
+        {
+            var rail = new GameObject("EquipmentRail").transform;
+            rail.SetParent(room, false);
+            rail.localPosition = new Vector3(-0.1f, 1.42f, -2.5f);
+            Box("Panel", rail, new Vector3(0f, 0f, 0f), new Vector3(2.5f, 0.3f, 0.04f), 0.01f, m.Panel);
+            Box("RailBar", rail, new Vector3(0f, -0.2f, 0.02f), new Vector3(2.5f, 0.03f, 0.02f), 0.006f, m.Metal);
+            Box("OxygenOutlet", rail, new Vector3(-0.7f, 0.02f, 0.03f), new Vector3(0.13f, 0.13f, 0.02f), 0.006f, m.Plastic);
+            Box("OxygenPort", rail, new Vector3(-0.7f, 0.02f, 0.045f), new Vector3(0.05f, 0.05f, 0.015f), 0.006f, m.Metal);
+            Box("Flowmeter", rail, new Vector3(-0.42f, -0.06f, 0.05f), new Vector3(0.06f, 0.24f, 0.05f), 0.012f, m.Glass);
+            Box("FlowmeterCap", rail, new Vector3(-0.42f, 0.08f, 0.05f), new Vector3(0.07f, 0.04f, 0.055f), 0.008f, m.Metal);
+            Box("SuctionJar", rail, new Vector3(0.1f, -0.36f, 0.06f), new Vector3(0.12f, 0.2f, 0.12f), 0.03f, m.Glass);
+            Box("SuctionMount", rail, new Vector3(0.1f, -0.23f, 0.05f), new Vector3(0.09f, 0.05f, 0.09f), 0.01f, m.Metal);
+            Box("SharpsBin", rail, new Vector3(0.75f, -0.36f, 0.08f), new Vector3(0.2f, 0.26f, 0.13f), 0.015f, m.Warning);
+            Box("Dispenser", rail, new Vector3(1.05f, -0.36f, 0.06f), new Vector3(0.1f, 0.22f, 0.09f), 0.015f, m.Plastic);
+        }
+
+        static void Monitor(Transform room, Materials m)
+        {
+            var monitor = new GameObject("PatientMonitor").transform;
+            monitor.SetParent(room, false);
+            monitor.localPosition = new Vector3(1.75f, 1.62f, -2.42f);
+            Box("WallMount", monitor, new Vector3(0f, 0f, -0.07f), new Vector3(0.14f, 0.14f, 0.1f), 0.01f, m.Metal);
+            Box("Case", monitor, Vector3.zero, new Vector3(0.48f, 0.36f, 0.09f), 0.025f, m.Plastic);
+            Box("Display", monitor, new Vector3(-0.03f, 0.005f, 0.046f), new Vector3(0.36f, 0.28f, 0.006f), 0.004f, m.Screen);
+            for (int i = 0; i < 4; i++)
+                Box("Button" + i, monitor, new Vector3(0.195f, 0.09f - i * 0.06f, 0.046f), new Vector3(0.035f, 0.035f, 0.008f), 0.003f, m.Panel);
+        }
+
+        static void Cabinet(Transform room, Materials m)
+        {
             var cabinet = new GameObject("Cabinet").transform;
             cabinet.SetParent(room, false);
-            cabinet.localPosition = new Vector3(-1.75f, 0f, -2.25f);
-            Box("Body", cabinet, new Vector3(0f, 0.45f, 0f), new Vector3(1.2f, 0.9f, 0.5f), 0.02f, m.Cabinet);
-            Box("Top", cabinet, new Vector3(0f, 0.915f, 0.01f), new Vector3(1.24f, 0.03f, 0.54f), 0.01f, m.Metal);
-            Box("Door_Left", cabinet, new Vector3(-0.3f, 0.45f, 0.255f), new Vector3(0.57f, 0.82f, 0.015f), 0.005f, m.Plastic);
-            Box("Door_Right", cabinet, new Vector3(0.3f, 0.45f, 0.255f), new Vector3(0.57f, 0.82f, 0.015f), 0.005f, m.Plastic);
+            cabinet.localPosition = new Vector3(-2.25f, 0f, 0.9f);
+            cabinet.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            Box("Body", cabinet, new Vector3(0f, 0.45f, 0f), new Vector3(1.3f, 0.9f, 0.5f), 0.015f, m.Cabinet);
+            Box("Top", cabinet, new Vector3(0f, 0.915f, 0.01f), new Vector3(1.34f, 0.03f, 0.54f), 0.008f, m.Panel);
+            foreach (var x in new[] { -0.325f, 0.325f })
+            {
+                Box("Door", cabinet, new Vector3(x, 0.47f, 0.253f), new Vector3(0.63f, 0.78f, 0.014f), 0.004f, m.Plastic);
+                Box("Handle", cabinet, new Vector3(x + (x < 0f ? 0.27f : -0.27f), 0.62f, 0.268f), new Vector3(0.012f, 0.14f, 0.015f), 0.004f, m.Metal);
+            }
+            Box("WallUnit", cabinet, new Vector3(0f, 1.8f, -0.08f), new Vector3(1.3f, 0.62f, 0.32f), 0.012f, m.Cabinet);
+            foreach (var x in new[] { -0.325f, 0.325f })
+                Box("GlassDoor", cabinet, new Vector3(x, 1.8f, 0.085f), new Vector3(0.63f, 0.56f, 0.012f), 0.004f, m.Glass);
+        }
 
-            var monitor = new GameObject("WallMonitor").transform;
-            monitor.SetParent(room, false);
-            monitor.localPosition = new Vector3(1.4f, 1.55f, -2.5f);
-            Box("Frame", monitor, Vector3.zero, new Vector3(0.75f, 0.46f, 0.05f), 0.012f, m.Plastic);
-            Box("Screen", monitor, new Vector3(0f, 0f, 0.022f), new Vector3(0.7f, 0.41f, 0.012f), 0.003f, m.Screen);
+        static void Door(Transform room, Materials m)
+        {
+            var door = new GameObject("Door").transform;
+            door.SetParent(room, false);
+            door.localPosition = new Vector3(2.53f, 0f, -1.1f);
+            door.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            Box("Frame", door, new Vector3(0f, 1.05f, 0f), new Vector3(1.08f, 2.14f, 0.05f), 0.008f, m.Panel);
+            Box("Leaf", door, new Vector3(0f, 1.03f, 0.018f), new Vector3(0.96f, 2.06f, 0.03f), 0.008f, m.Cabinet);
+            Box("Vision", door, new Vector3(0f, 1.5f, 0.035f), new Vector3(0.2f, 0.6f, 0.01f), 0.004f, m.Glass);
+            Box("Handle", door, new Vector3(0.38f, 1.02f, 0.05f), new Vector3(0.13f, 0.02f, 0.02f), 0.006f, m.Metal);
+        }
 
+        static void Lamp(Transform room, Materials m)
+        {
             var lamp = new GameObject("ExamLamp").transform;
             lamp.SetParent(room, false);
-            lamp.localPosition = new Vector3(0f, Height, 0f);
-            Box("Mount", lamp, new Vector3(1.1f, -0.03f, -1.2f), new Vector3(0.24f, 0.06f, 0.24f), 0.015f, m.Metal);
+            lamp.localPosition = new Vector3(0.95f, Height, -1.3f);
+            Box("Mount", lamp, new Vector3(0f, -0.03f, 0f), new Vector3(0.2f, 0.06f, 0.2f), 0.012f, m.Plastic);
             var arm = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             arm.name = "Arm";
             Object.DestroyImmediate(arm.GetComponent<Collider>());
             arm.transform.SetParent(lamp, false);
-            arm.transform.localPosition = new Vector3(1.1f, -0.25f, -1.2f);
-            arm.transform.localScale = new Vector3(0.03f, 0.2f, 0.03f);
+            arm.transform.localPosition = new Vector3(0f, -0.32f, 0f);
+            arm.transform.localScale = new Vector3(0.025f, 0.26f, 0.025f);
             arm.GetComponent<MeshRenderer>().sharedMaterial = m.Metal;
-            Box("Head", lamp, new Vector3(1.1f, -0.47f, -1.2f), new Vector3(0.42f, 0.05f, 0.42f), 0.02f, m.Metal);
-            Box("Glow", lamp, new Vector3(1.1f, -0.5f, -1.2f), new Vector3(0.34f, 0.01f, 0.34f), 0.004f, m.LampGlow);
+            Box("Head", lamp, new Vector3(0f, -0.61f, 0f), new Vector3(0.36f, 0.05f, 0.36f), 0.022f, m.Plastic);
+            Box("Glow", lamp, new Vector3(0f, -0.64f, 0f), new Vector3(0.28f, 0.008f, 0.28f), 0.003f, m.LampGlow);
         }
 
         public static void Lights(Transform parent)
@@ -68,11 +143,11 @@ namespace AuscultaVR.Editor
             var key = new GameObject("CeilingLight_Key").AddComponent<Light>();
             key.transform.SetParent(parent, false);
             key.type = LightType.Spot;
-            key.transform.SetPositionAndRotation(new Vector3(0.6f, 2.55f, 1.0f), Quaternion.LookRotation(new Vector3(-0.3f, -1f, -0.5f)));
+            key.transform.SetPositionAndRotation(new Vector3(0.55f, 2.5f, 1.25f), Quaternion.LookRotation(new Vector3(-0.3f, -0.95f, -0.75f)));
             key.spotAngle = 100f;
             key.innerSpotAngle = 60f;
             key.range = 6f;
-            key.intensity = 11f;
+            key.intensity = 6.5f;
             key.color = new Color(1f, 0.97f, 0.93f);
             key.shadows = LightShadows.Soft;
 
@@ -81,7 +156,7 @@ namespace AuscultaVR.Editor
             fill.type = LightType.Point;
             fill.transform.localPosition = new Vector3(-0.8f, 2.3f, -1.1f);
             fill.range = 5f;
-            fill.intensity = 5f;
+            fill.intensity = 3f;
             fill.color = new Color(0.95f, 0.97f, 1f);
 
             var probe = new GameObject("RoomReflections").AddComponent<ReflectionProbe>();
@@ -96,9 +171,9 @@ namespace AuscultaVR.Editor
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.64f, 0.66f);
-            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.46f, 0.46f);
-            RenderSettings.ambientGroundColor = new Color(0.30f, 0.29f, 0.28f);
+            RenderSettings.ambientSkyColor = new Color(0.74f, 0.76f, 0.78f);
+            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.60f, 0.60f);
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.41f, 0.40f);
             RenderSettings.fog = false;
         }
 

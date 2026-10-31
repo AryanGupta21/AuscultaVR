@@ -20,10 +20,13 @@ namespace AuscultaVR.Editor
         const string AvatarPath = ThirdParty + "/Rocketbox/Male_Adult_01.fbx";
         const string LungPath = ThirdParty + "/HRA/VH_M_Lung.glb";
         const string BonesPath = ThirdParty + "/BodyParts3D/";
+        const string BodyColorSource = ThirdParty + "/Rocketbox/Textures/m002_body_color.png";
+        const string BodyNormalSource = ThirdParty + "/Rocketbox/Textures/m002_body_normal.png";
 
         public const float SeatHeight = 0.5f;
         const float PelvisAboveSeat = 0.09f;
         const float PelvisZ = -0.06f;
+        const float CushionSink = 0.006f;
         // The rib cage fills this share of the chest measured at the skin.
         const float RibFitToSkin = 0.88f;
         const float LungFitToRibs = 0.88f;
@@ -60,7 +63,8 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var bodyMesh = TrainerContentBuilder.SaveMesh(BakeSeatedBody(out float clavicleY));
+            var baked = BakeSeatedBody(out float clavicleY);
+            var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
             body.AddComponent<MeshFilter>().sharedMesh = bodyMesh;
@@ -77,11 +81,14 @@ namespace AuscultaVR.Editor
             var bounds = new Dictionary<string, Bounds>();
             var bones = BoneMeshes.Select(n => BonePart(n, skeleton, materials.Bone, bounds)).ToArray();
             var ribs = bounds["RibCage"];
-            var ribScale = new Vector3(frame.Width * RibFitToSkin / ribs.size.x, 1f, frame.Depth * RibFitToSkin / ribs.size.z);
+            // Depth is fitted to the whole skeleton: the shoulder blades sit behind the ribs.
+            var whole = ribs;
+            foreach (var part in bounds.Values) whole.Encapsulate(part);
+            var ribScale = new Vector3(frame.Width * RibFitToSkin / ribs.size.x, 1f, frame.Depth * RibFitToSkin / whole.size.z);
             ribScale.y = (ribScale.x + ribScale.z) * 0.5f;
             skeleton.localScale = ribScale;
             skeleton.localPosition = new Vector3(frame.CentreX - ribs.center.x * ribScale.x,
-                frame.TopY - ribs.max.y * ribScale.y, frame.CentreZ - ribs.center.z * ribScale.z);
+                frame.TopY - ribs.max.y * ribScale.y, frame.CentreZ - whole.center.z * ribScale.z);
 
             var ribsWorld = new Bounds(skeleton.TransformPoint(ribs.center), Vector3.Scale(ribs.size, ribScale));
             var respiratory = BuildRespiratory(root.transform, ribsWorld, materials);
@@ -89,14 +96,26 @@ namespace AuscultaVR.Editor
             var chestCentre = new Vector3(frame.CentreX, ribsWorld.center.y, frame.CentreZ);
             var zonesRoot = new GameObject("Zones").transform;
             zonesRoot.SetParent(root.transform, false);
+            var hits = new Dictionary<string, Vector3>();
             foreach (var spot in Spots(frame))
             {
                 if (!library.TryGetZone(spot.PositionId, out var zone))
+                {
                     problems.Add($"Clip library has no zone '{spot.PositionId}'.");
-                else if (!collider.Raycast(new Ray(spot.RayOrigin, spot.RayDirection), out var hit, 2f))
+                    continue;
+                }
+                if (!FindSurface(spot, collider, out var hit))
+                {
                     problems.Add($"Zone '{spot.PositionId}': ray missed the body.");
-                else
-                    BuildZone(spot, zone, hit, zonesRoot, collider, materials.Marker, zoneLayer);
+                    continue;
+                }
+                hits[spot.PositionId] = hit.point;
+                BuildZone(spot, zone, hit, zonesRoot, collider, materials.Marker, zoneLayer);
+            }
+            if (problems.Count == 0)
+            {
+                GownPainter.Paint(bodyMesh, Openings(hits), frame.CentreZ, BodyColorSource, BodyNormalSource);
+                TrainerContentBuilder.ApplyGown(materials.SkinBody);
             }
 
             var result = new Result { ChestCentre = chestCentre };
@@ -104,6 +123,38 @@ namespace AuscultaVR.Editor
                 result.Prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/_Project/Prefabs/Patient.prefab");
             Object.DestroyImmediate(root);
             return result;
+        }
+
+        /// <summary>The trachea point climbs the neck until it clears the gown's collar and sits on skin.</summary>
+        static bool FindSurface(ZoneSpot spot, MeshCollider body, out RaycastHit hit)
+        {
+            var origin = spot.RayOrigin;
+            for (int step = 0; step < 24; step++)
+            {
+                if (!body.Raycast(new Ray(origin, spot.RayDirection), out hit, 2f)) return false;
+                // Only the body sub-mesh wears the gown; the neck belongs to the head's texture.
+                bool bodySurface = hit.triangleIndex < body.sharedMesh.GetIndexCount(0) / 3;
+                if (spot.PositionId != "trachea" || !bodySurface || !GownPainter.IsTorso(hit.textureCoord.x, hit.textureCoord.y)) return true;
+                origin.y += 0.005f;
+            }
+            hit = default;
+            return false;
+        }
+
+        /// <summary>Gown openings that leave each listening point on skin, kept as small as that allows.</summary>
+        static List<GownPainter.Opening> Openings(Dictionary<string, Vector3> z)
+        {
+            var front = z["anterior-right"];
+            var back = z["posterior-right"];
+            var left = z["lateral-left"];
+            var right = z["lateral-right"];
+            return new List<GownPainter.Opening>
+            {
+                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Front, Centre = new Vector2(0f, front.y - 0.115f), Slope = 1.1f },
+                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Back, Centre = new Vector2(0f, back.y + 0.06f), HalfSize = new Vector2(0.155f, 0.155f) },
+                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Left, Centre = new Vector2(left.z, left.y), HalfSize = new Vector2(0.07f, 0.085f) },
+                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Right, Centre = new Vector2(right.z, right.y), HalfSize = new Vector2(0.07f, 0.085f) },
+            };
         }
 
         /// <summary>The renderers of each anatomical structure, by the ids used in AnatomyMappingSO.</summary>
@@ -128,7 +179,7 @@ namespace AuscultaVR.Editor
             float x = f.Width * 0.27f;
             float back = f.CentreZ - 0.6f, front = f.CentreZ + 0.6f;
             float lateralZ = f.CentreZ - f.Depth * 0.12f;
-            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY + 0.045f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.55f };
+            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY + 0.045f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.75f };
             yield return new ZoneSpot { PositionId = "anterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "anterior-right", RayOrigin = new Vector3(f.CentreX + x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "posterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.14f, back), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f };
@@ -161,7 +212,7 @@ namespace AuscultaVR.Editor
         static Mesh ConformingRing(ZoneSpot spot, Transform zone, MeshCollider body)
         {
             const int sides = 48;
-            const float inner = 0.036f, outer = 0.04f, lift = 0.0025f;
+            const float inner = 0.019f, outer = 0.022f, lift = 0.0015f;
             var points = new List<Vector3>();
             var normals = new List<Vector3>();
             for (int i = 0; i < sides; i++)
@@ -342,6 +393,18 @@ namespace AuscultaVR.Editor
             if (tangents.Length > 0) mesh.tangents = tangents;
             mesh.RecalculateBounds();
             Object.DestroyImmediate(model);
+
+            // Settle the lowest seat point just into the cushion, so he neither floats nor sinks.
+            float lowest = float.MaxValue;
+            foreach (var v in vertices)
+                if (Mathf.Abs(v.x) < 0.22f && v.z < 0.15f && v.y < 0.8f)
+                    lowest = Mathf.Min(lowest, v.y);
+            float settle = SeatHeight - CushionSink - lowest;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i].y += settle;
+            mesh.vertices = vertices;
+            mesh.RecalculateBounds();
+            clavicleY += settle;
             return mesh;
         }
 

@@ -75,7 +75,7 @@ Shader "AuscultaVR/RevealLit"
                 half4 color;
                 LitPassFragment(input, color);
                 float mask = RevealMask(input.positionWS);
-                color.rgb += _RevealRimColor.rgb * saturate(mask * 2.0) * 0.25;
+                color.rgb += _RevealRimColor.rgb * saturate(mask * 2.0) * 0.08;
                 return color;
             }
             ENDHLSL

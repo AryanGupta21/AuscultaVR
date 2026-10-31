@@ -10,7 +10,7 @@ namespace AuscultaVR.Audio
     public sealed class ZoneAudioPlayer : MonoBehaviour
     {
         [Tooltip("Inside this distance the sound stays at full volume.")]
-        [SerializeField, Min(0.01f)] float minDistance = 1f;
+        [SerializeField, Min(0.01f)] float minDistance = 1.25f;
         [SerializeField, Min(0.02f)] float maxDistance = 6f;
         [Tooltip("Off gives ordinary 2D audio for the audio-only condition.")]
         [SerializeField] bool positioned = true;

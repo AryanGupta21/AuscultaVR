@@ -131,8 +131,8 @@ recorded sound arose.
 | 2 Patient, room | Done. Rocketbox `Male_Adult_01` posed seated, baked static. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
-| 5 Stethoscope, markers | Done. Hover, completed and progress marker states were **not** built |
-| 6 UI | Partial. Palette, rounded panels, waveform and captions. No icons or redesigned results view |
+| 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
+| 6 UI | Partial. Responsive panel, control guide, waveform and captions. No icons or redesigned results view |
 | 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
 
 **Where anatomy appears:** only in free listening. `AnatomyVisualController` closes everything when
@@ -146,15 +146,18 @@ training conditions stay identical.
 
 Meaning, ids, audio mapping and log values are unchanged. Patient space, metres.
 
-| Zone | Before | Now |
-|---|---|---|
-| `trachea` | (0.000, 1.125, front of neck) | (0.000, 1.199, -0.001) |
-| `anterior-left` | (-0.090, 0.960, front) | (-0.093, 1.054, 0.063) |
-| `anterior-right` | (0.090, 0.960, front) | (0.093, 1.054, 0.064) |
-| `posterior-left` | (-0.085, 0.930, back) | (-0.093, 1.014, -0.192) |
-| `posterior-right` | (0.085, 0.930, back) | (0.093, 1.014, -0.192) |
-| `lateral-left` | (-side, 0.860, -0.030) | (-0.173, 0.914, -0.086) |
-| `lateral-right` | (side, 0.860, -0.030) | (0.160, 0.914, -0.086) |
+| Zone | Before transformation | First patient | Now |
+|---|---|---|---|
+| `trachea` | (0.000, 1.125, front of neck) | (0.000, 1.199, -0.001) | (0.000, 1.221, -0.001) |
+| `anterior-left` | (-0.090, 0.960, front) | (-0.093, 1.054, 0.063) | (-0.093, 1.076, 0.063) |
+| `anterior-right` | (0.090, 0.960, front) | (0.093, 1.054, 0.064) | (0.093, 1.076, 0.064) |
+| `posterior-left` | (-0.085, 0.930, back) | (-0.093, 1.014, -0.192) | (-0.093, 1.036, -0.192) |
+| `posterior-right` | (0.085, 0.930, back) | (0.093, 1.014, -0.192) | (0.093, 1.036, -0.192) |
+| `lateral-left` | (-side, 0.860, -0.030) | (-0.173, 0.914, -0.086) | (-0.173, 0.936, -0.086) |
+| `lateral-right` | (side, 0.860, -0.030) | (0.160, 0.914, -0.086) | (0.160, 0.936, -0.086) |
+
+All seven sit on skin: the neck, or an opening painted into the gown. The latest change is the patient
+settling onto the cushion, which moved everything by the same 2.2 cm.
 
 Automated checks confirm each zone plays its own clips and can be reached from its preset view.
 **Each zone still needs checking by a person.**
@@ -162,14 +165,26 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 ### Limits
 
 - The patient has 7,436 triangles. It looks realistic at normal distance, not in close-up.
-- Clothing, not a gown: no suitable gown was available. The reveal opens the shirt.
+- The gown is painted on the avatar's one surface (`GownPainter`), so its silhouette is still that of
+  the polo shirt: collar, short sleeves and a fitted body, not loose fabric. Openings at the chest,
+  back and sides show skin borrowed from the avatar's thigh, which has less anatomical detail.
+- The face, hair and hands keep their original low-detail geometry; only materials were improved.
+- The tubing is a rigid mesh, so it can clip into the hand or thigh.
+- The monitor is deliberately off, so that no vital signs are invented.
 - Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
   are scaled uniformly and sit at the top of the ribs. **Educational approximation, not medically
   reviewed.** The zone to lobe table above is still a draft.
 - The highlight never shows where a recorded sound arose.
 - Pose is baked, so there is no breathing or other motion.
-- Audio level at the start view: the source is about 1.47 m away, so rolloff is **-3.3 dB** against
-  the 2D clip (calculated, from the 4 dB estimate before). Not measured at the headphones and not
-  compensated; a fix needs an approved method.
+- Audio level at the start view: moving the camera back to about 1.7 m would have made the 3D sound
+  quieter, so rolloff `minDistance` went from 1.0 to 1.25 m. That keeps about **-3.3 dB** against
+  the 2D clip, the level before this change (calculated). It does change 3D training presentation
+  slightly at other distances. Not measured at the headphones.
 - Frame rate not established: the Editor throttled itself while unfocused. Render thread time was
   about 1.5 ms at 1316x889 on an Apple M4, with about 146,000 triangles in the anatomy view.
+
+### Refinement (2026-10-31)
+
+Camera: 41 degree lens, start view at a front three-quarter angle. Keys 1 anterior, 2 posterior,
+3 left, 4 right, 5 full patient, R start view. `PanelViewportShift` keeps the view centred left of
+the panel. Screenshots: `docs/screenshots/`.

@@ -8,7 +8,7 @@ downloaded on 2026-10-31.
 |---|---|---|---|---|
 | `VH_M_Lung.glb` v1.2 | HuBMAP Human Reference Atlas, from the Visible Human Male (NLM). [Library](https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html), [file](https://github.com/hubmapconsortium/ccf-releases/tree/main/v1.2/models) | CC BY 4.0 | Lobes, trachea, main and lobar bronchi | Segments merged into lobes at build time; scaled uniformly to fit |
 | `partof_BP3D_4.0_obj_99.zip` | BodyParts3D, Database Center for Life Science. [Archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/) | CC BY-SA 2.1 Japan | Rib cage, sternum, clavicles, scapulae, thoracic spine | 57 parts merged into 5 OBJ files; metres, Y-up. **Share-alike applies to these derived meshes.** |
-| `Male_Adult_01` | Microsoft Rocketbox, commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. [Repository](https://github.com/microsoft/Microsoft-Rocketbox) | MIT | Patient | TGA converted to PNG; posed seated and baked to a static mesh at build time |
+| `Male_Adult_01` | Microsoft Rocketbox, commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. [Repository](https://github.com/microsoft/Microsoft-Rocketbox) | MIT | Patient | TGA converted to PNG; posed seated and baked to a static mesh at build time; shirt and shorts repainted as gown and trousers by `GownPainter` into `Art/Patient/` |
 | `terrazzo_tiles`, `white_plaster_02`, `hospital_room` | Poly Haven. [Site](https://polyhaven.com/) | CC0 | Floor and wall surfaces. HDRI downloaded, not used in the current scene | Tinted in the material |
 
 ## Required credits

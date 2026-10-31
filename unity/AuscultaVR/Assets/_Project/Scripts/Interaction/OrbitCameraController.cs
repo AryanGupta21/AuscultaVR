@@ -22,12 +22,13 @@ namespace AuscultaVR.Interaction
         [SerializeField] InputActionReference viewBack;
         [SerializeField] InputActionReference viewLeft;
         [SerializeField] InputActionReference viewRight;
+        [SerializeField] InputActionReference viewFull;
         [SerializeField] InputActionReference resetView;
 
         [Header("Start view")]
-        [SerializeField] float startYaw;
-        [SerializeField] float startPitch = 20f;
-        [SerializeField] float startDistance = 1.6f;
+        [SerializeField] float startYaw = 338f;
+        [SerializeField] float startPitch = 7f;
+        [SerializeField] float startDistance = 1.85f;
 
         [Header("Limits")]
         [SerializeField] float minPitch = -10f;
@@ -41,13 +42,13 @@ namespace AuscultaVR.Interaction
         [Tooltip("Metres per unit of scroll.")]
         [SerializeField] float zoomSensitivity = 0.002f;
         [Tooltip("Seconds to settle on the target view; 0 snaps.")]
-        [SerializeField, Min(0f)] float smoothTime = 0.12f;
+        [SerializeField, Min(0f)] float smoothTime = 0.2f;
 
         float yaw, pitch, distance;
         float currentYaw, currentPitch, currentDistance;
         float yawVelocity, pitchVelocity, distanceVelocity;
 
-        Action<InputAction.CallbackContext> onFront, onBack, onLeft, onRight, onReset;
+        Action<InputAction.CallbackContext> onFront, onBack, onLeft, onRight, onFull, onReset;
 
         public float Yaw => yaw;
         public float Pitch => pitch;
@@ -59,6 +60,7 @@ namespace AuscultaVR.Interaction
             onBack = _ => SetPreset(ViewPreset.Back);
             onLeft = _ => SetPreset(ViewPreset.PatientLeft);
             onRight = _ => SetPreset(ViewPreset.PatientRight);
+            onFull = _ => SetPreset(ViewPreset.FullPatient);
             onReset = _ => ResetView();
             ResetView();
             Snap();
@@ -74,6 +76,7 @@ namespace AuscultaVR.Interaction
             Subscribe(viewBack, onBack);
             Subscribe(viewLeft, onLeft);
             Subscribe(viewRight, onRight);
+            Subscribe(viewFull, onFull);
             Subscribe(resetView, onReset);
         }
 
@@ -83,6 +86,7 @@ namespace AuscultaVR.Interaction
             Unsubscribe(viewBack, onBack);
             Unsubscribe(viewLeft, onLeft);
             Unsubscribe(viewRight, onRight);
+            Unsubscribe(viewFull, onFull);
             Unsubscribe(resetView, onReset);
         }
 
@@ -122,6 +126,8 @@ namespace AuscultaVR.Interaction
         public void SetPreset(ViewPreset preset)
         {
             yaw = OrbitCameraMath.PresetYaw(preset);
+            pitch = OrbitCameraMath.PresetPitch(preset);
+            distance = OrbitCameraMath.PresetDistance(preset);
         }
 
         public void ResetView()
