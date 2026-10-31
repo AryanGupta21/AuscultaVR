@@ -37,6 +37,7 @@ Shader "AuscultaVR/RevealLit"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma shader_feature_local _REVEAL_BONE
             #pragma vertex LitPassVertex
             #pragma fragment RevealFragment
 
@@ -91,6 +92,7 @@ Shader "AuscultaVR/RevealLit"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma shader_feature_local _REVEAL_BONE
             #pragma vertex RevealDepthVertex
             #pragma fragment RevealDepthFragment
             #pragma multi_compile_instancing
@@ -126,6 +128,7 @@ Shader "AuscultaVR/RevealLit"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma shader_feature_local _REVEAL_BONE
             #pragma vertex RevealNormalsVertex
             #pragma fragment RevealNormalsFragment
             #pragma multi_compile_instancing

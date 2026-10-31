@@ -638,7 +638,7 @@ namespace AuscultaVR.Editor
                 SkinBody = RevealMaterial("SkinBody", Rocketbox + "body_color.png", Rocketbox + "body_normal.png"),
                 SkinHead = RevealMaterial("SkinHead", Rocketbox + "head_color.png", Rocketbox + "head_normal.png"),
                 Hair = CutoutMaterial("Hair", Rocketbox + "opacity_color.png"),
-                Bone = LitMaterial("Bone", new Color(0.84f, 0.80f, 0.71f), 0.3f),
+                Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
                 Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
                 Marker = MarkerMaterial("ZoneMarker", new Color(0.72f, 0.82f, 0.86f, 0.5f)),
@@ -722,6 +722,17 @@ namespace AuscultaVR.Editor
             material.SetTextureScale("_BaseMap", tiling);
             material.SetFloat("_Smoothness", 0.3f);
             material.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material BoneMaterial(string materialName, Color color)
+        {
+            var material = GetOrCreateMaterial(materialName, "AuscultaVR/RevealLit");
+            material.shader = Shader.Find("AuscultaVR/RevealLit");
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.3f);
+            material.EnableKeyword("_REVEAL_BONE");
             EditorUtility.SetDirty(material);
             return material;
         }

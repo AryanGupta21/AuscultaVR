@@ -34,7 +34,7 @@ Facts:
   `manage_components set_property` and check the saved file.
 - Editor code: fill a new ScriptableObject *before* `AssetDatabase.CreateAsset`; one created empty
   and filled later lost its data to a reimport before `SaveAssets`.
-- Check `EditorApplication.isPlaying` before recompiling: the user may be testing in Play mode, and a
+- Check `EditorApplication.isPlaying` in a separate step, before any edit or recompile (never in the same batch): the user may be testing in Play mode, and a
   domain reload there breaks the running session with NullReferenceExceptions.
 - Editor code: `EditorSceneManager.OpenScene` unloads unused assets, so load assets after opening
   a scene. A prefab instance takes the prefab's name; rename it if later code looks it up.

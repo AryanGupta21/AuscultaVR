@@ -188,3 +188,8 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 Camera: 41 degree lens, start view at a front three-quarter angle. Keys 1 anterior, 2 posterior,
 3 left, 4 right, 5 full patient, R start view. `PanelViewportShift` keeps the view centred left of
 the panel. Screenshots: `docs/screenshots/`.
+
+Reveal: radius 17 cm, softness 0.28, skin opens to 98.5%. Ribs thin by 62% inside the local reveal so
+the lungs can be seen, and stay solid in the Rib cage and Combined views. All are fields on
+`AnatomyVisualController`, so they can be tuned in the Inspector.
+

@@ -28,6 +28,7 @@ namespace AuscultaVR.Tests
 
         InputSettings.BackgroundBehavior savedBackground;
         InputSettings.EditorInputBehaviorInPlayMode savedEditorInput;
+        bool savedRunInBackground;
         Mouse testMouse;
         List<Pointer> realPointers;
 
@@ -35,6 +36,8 @@ namespace AuscultaVR.Tests
         [SetUp]
         public void SetUp()
         {
+            savedRunInBackground = Application.runInBackground;
+            Application.runInBackground = true;
             savedBackground = InputSystem.settings.backgroundBehavior;
             savedEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -50,6 +53,7 @@ namespace AuscultaVR.Tests
         [TearDown]
         public void TearDown()
         {
+            Application.runInBackground = savedRunInBackground;
             InputSystem.RemoveDevice(testMouse);
             foreach (var pointer in realPointers)
                 InputSystem.EnableDevice(pointer);

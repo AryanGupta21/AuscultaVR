@@ -35,6 +35,7 @@ namespace AuscultaVR.Anatomy
         static readonly int RevealAmount = Shader.PropertyToID("_RevealAmount");
         static readonly int RevealSoftness = Shader.PropertyToID("_RevealSoftness");
         static readonly int RevealOpacity = Shader.PropertyToID("_RevealOpacity");
+        static readonly int RevealBoneFade = Shader.PropertyToID("_RevealBoneFade");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] TrainerController trainer;
@@ -48,11 +49,13 @@ namespace AuscultaVR.Anatomy
         [SerializeField] Text caption;
 
         [Header("Reveal")]
-        [SerializeField, Min(0.01f)] float radius = 0.12f;
-        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.23f;
-        [SerializeField, Range(0.05f, 1f)] float softness = 0.42f;
+        [SerializeField, Min(0.01f)] float radius = 0.17f;
+        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.24f;
+        [SerializeField, Range(0.05f, 1f)] float softness = 0.28f;
         [Tooltip("How far the skin opens at the centre; below 1 leaves a faint veil.")]
-        [SerializeField, Range(0f, 1f)] float maxOpacity = 0.93f;
+        [SerializeField, Range(0f, 1f)] float maxOpacity = 0.985f;
+        [Tooltip("How far the ribs thin around the stethoscope, so the lungs show. Off in the anatomy views.")]
+        [SerializeField, Range(0f, 1f)] float boneFade = 0.62f;
         [Tooltip("Seconds to open or close.")]
         [SerializeField, Min(0.01f)] float fadeSeconds = 0.3f;
         [Tooltip("Seconds for the reveal to catch up with the stethoscope.")]
@@ -144,6 +147,7 @@ namespace AuscultaVR.Anatomy
             Shader.SetGlobalFloat(RevealAmount, amount);
             Shader.SetGlobalFloat(RevealSoftness, softness);
             Shader.SetGlobalFloat(RevealOpacity, maxOpacity);
+            Shader.SetGlobalFloat(RevealBoneFade, whole ? 0f : boneFade);
         }
 
         void SetInternalsVisible(bool visible)
