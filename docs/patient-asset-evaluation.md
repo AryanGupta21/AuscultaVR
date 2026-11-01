@@ -105,3 +105,29 @@ Whether that looks natural can only be judged on the real mesh.
 ## Sources
 
 [Sketchfab API](https://api.sketchfab.com/v3/search), [MPFB](https://extensions.blender.org/add-ons/mpfb/), [MPFB licence report](https://www.cgchannel.com/2025/03/check-out-open-source-blender-character-generation-plugin-mpfb-2), [MakeHuman licence FAQ](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html), [Renderpeople Eric](https://sketchfab.com/3d-models/eric-rigged-001-rigged-3d-business-man-a46bc9f67aaa415bb4f3241eef900e7f), [MetaHuman licence report](https://digitalproduction.com/2025/06/05/metahumans-graduate-ready-for-unity-godot-and-the-fab-cash-register/), [Ready Player Me](https://en.wikipedia.org/wiki/Ready_Player_Me)
+
+## Premium simulator brief: Milestone 0 audit (2026-11-01)
+
+Direction: seated patient, reviewed in an isolated scene before any production replacement. The
+reclining proposal is dropped.
+
+| Item | State |
+|---|---|
+| Checkpoint | Local tag `checkpoint/before-premium-simulator` at `6c86f6d`; tree clean; 6 commits ahead of origin, not pushed |
+| Research data | Manifest, split and all 55 clips match the baseline hashes |
+| Quiz, Study and pipeline code | No change since `99c60d6`. `ZoneAudioPlayer.cs` has the earlier rolloff and clip-end changes |
+| Production patient | Candidate A is already in production at `6c86f6d`, ahead of this brief's review gate. The user judged it worse than the Rocketbox patient |
+| Gown | None. The painted gown is removed; a separate mesh is still to build |
+| Anatomy | Five lobes, trachea, bronchi, ribs, sternum, clavicles, scapulae and thoracic spine are real meshes. Hierarchy has `ThoracicSpine` where the brief says `VertebralColumn` |
+| Zone mapping | `AnatomyMapping.asset` is configurable; its table is an unreviewed draft |
+| Stethoscope | Primitive discs and a rigid tube that does not follow placement. Needs modelled parts and a curve |
+| Hand | None. The Rocketbox original keeps rigged MIT hands and is a candidate for the clinician arm |
+| Tools | Blender is not installed. It is not needed for the evaluation |
+
+Candidate A's known defects at `6c86f6d`, from production views: hands held in the air, arms tucked
+stiffly against the body, a rigid upright spine, feet hanging, plain skin shading, and no hair.
+
+Open points for the user:
+
+- The brief requires proper hair geometry, and Candidate A is bald.
+- Rhonchi demonstrations need licensed audio from outside the study dataset. None has been sourced.
