@@ -128,6 +128,11 @@ The intermittent failure did not recur after real pointers were disabled during 
 real mouse is the likely cause but was not proven. A new test covers returning from the audio-only
 scene, which was the other suspect.
 
+**Resolved 2026-11-01.** The failure came back, and diagnostics showed the `Point` action reading the
+real mouse: a Vector2 action follows the largest value among its bound devices, and a disabled mouse
+keeps its last position. Results therefore depended on where the cursor was. It is a test fault: the
+app has one mouse. Scene tests now limit the input asset to their own devices.
+
 ## Visual transformation results (2026-10-31)
 
 | Check | Status | Evidence |

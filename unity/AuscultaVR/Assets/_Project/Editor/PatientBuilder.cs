@@ -25,6 +25,9 @@ namespace AuscultaVR.Editor
         const float PelvisAboveSeat = 0.09f;
         const float PelvisZ = -0.06f;
         const float CushionSink = 0.006f;
+        // Relaxed pose: where the wrist rests, as a share of the thigh and metres above its bone.
+        const float HandAlongThigh = 0.6f;
+        const float HandAboveThigh = 0.135f;
         // Below the arm, on the ribs: higher up a sideways ray stops at the upper arm.
         const float LateralBelowTop = 0.28f;
         // The rig's clavicle bone runs this far below the collarbone seen on the skin.
@@ -67,7 +70,7 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var baked = BakeSeatedBody(materials.PatientSurfaces, out var surfaces, out float clavicleY);
+            var baked = BakeSeatedBody(materials.PatientSurfaces, false, out var surfaces, out float clavicleY);
             var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
@@ -311,7 +314,7 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>Poses the body by aiming bones at target directions, then bakes every surface into one mesh.</summary>
-        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, out Material[] slots, out float clavicleY)
+        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, bool relaxed, out Material[] slots, out float clavicleY)
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarPath);
             var model = Object.Instantiate(source);
@@ -333,10 +336,16 @@ namespace AuscultaVR.Editor
                 Aim(B(s + "_Calf"), B(s + "_Foot"), new Vector3(0.02f * x, -1f, -0.08f));
                 B(s + "_Foot").rotation = footRotation;
 
+                if (relaxed)
+                {
+                    B(s + "_Foot").rotation = Quaternion.AngleAxis(16f, Vector3.right) * footRotation;
+                    continue;
+                }
                 Aim(B(s + "_Upperarm"), B(s + "_Forearm"), new Vector3(0.24f * x, -0.88f, 0.26f));
                 Aim(B(s + "_Forearm"), B(s + "_Hand"), new Vector3(-0.16f * x, -0.44f, 0.88f));
                 Aim(B(s + "_Hand"), B(s + "_Mid1"), new Vector3(-0.1f * x, -0.30f, 1f));
             }
+            if (relaxed) RelaxUpperBody(B);
 
             clavicleY = (B("L_Clavicle").position.y + B("R_Clavicle").position.y) * 0.5f + ClavicleBoneBelowSkin;
 
@@ -378,7 +387,79 @@ namespace AuscultaVR.Editor
             for (int i = 0; i < slots.Length; i++)
                 mesh.SetTriangles(triangles[slots[i]], i);
             mesh.RecalculateBounds();
+            if (relaxed) mesh.RecalculateTangents();
             return mesh;
+        }
+
+        /// <summary>The candidate under review, baked apart from the production patient's mesh.</summary>
+        public static Mesh BakeRelaxedBody(Dictionary<string, Material> surfaces, out Material[] slots)
+        {
+            var mesh = BakeSeatedBody(surfaces, true, out slots, out _);
+            mesh.name = "PatientBodyEvaluation";
+            return TrainerContentBuilder.SaveMesh(mesh);
+        }
+
+        /// <summary>Slight slump, lowered shoulders, and hands resting on the thighs with curled fingers.</summary>
+        static void RelaxUpperBody(System.Func<string, Transform> B)
+        {
+            Turn(B("Waist"), Vector3.right, 1.5f);
+            Turn(B("Spine02"), Vector3.right, 3f);
+            Turn(B("NeckTwist01"), Vector3.right, -3f);
+            Turn(B("Head"), Vector3.right, -2f);
+            Turn(B("Head"), Vector3.up, -4f);
+
+            foreach (var side in new[] { ("L", -1f), ("R", 1f) })
+            {
+                string s = side.Item1;
+                float x = side.Item2;
+                Turn(B(s + "_Clavicle"), Vector3.forward, -x * 5f);
+
+                var thigh = B(s + "_Thigh").position;
+                var knee = B(s + "_Calf").position;
+                var wrist = Vector3.Lerp(thigh, knee, HandAlongThigh) + Vector3.up * HandAboveThigh + Vector3.right * x * 0.015f;
+                var pole = new Vector3(0.62f * x, -0.15f, -0.75f);
+                Reach(B(s + "_Upperarm"), B(s + "_Forearm"), B(s + "_Hand"), wrist, pole);
+
+                var hand = B(s + "_Hand");
+                Aim(hand, B(s + "_Mid1"), new Vector3(-0.10f * x, -0.06f, 1f));
+                var axis = (B(s + "_Mid1").position - hand.position).normalized;
+                var palmWidth = Vector3.ProjectOnPlane(B(s + "_Index1").position - B(s + "_Pinky1").position, axis);
+                var thumbInward = Vector3.Cross(Vector3.up, axis) * -x;
+                float roll = Vector3.SignedAngle(palmWidth, thumbInward, axis);
+                hand.rotation = Quaternion.AngleAxis(roll, axis) * hand.rotation;
+                // Share the roll along the forearm, so the wrist does not wring.
+                var forearm = (hand.position - B(s + "_Forearm").position).normalized;
+                Turn(B(s + "_ForearmTwist01"), forearm, roll * 0.33f);
+                Turn(B(s + "_ForearmTwist02"), forearm, roll * 0.66f);
+
+                var curlAxis = Vector3.Cross(Vector3.up, axis).normalized;
+                foreach (var finger in new[] { "Index", "Mid", "Ring", "Pinky" })
+                {
+                    Turn(B($"{s}_{finger}1"), curlAxis, 14f);
+                    Turn(B($"{s}_{finger}2"), curlAxis, 20f);
+                    Turn(B($"{s}_{finger}3"), curlAxis, 14f);
+                }
+            }
+        }
+
+        static void Turn(Transform bone, Vector3 axis, float degrees)
+        {
+            bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
+        }
+
+        /// <summary>Two-bone reach: places the wrist, with the elbow bent toward the pole direction.</summary>
+        static void Reach(Transform upper, Transform fore, Transform hand, Vector3 wrist, Vector3 pole)
+        {
+            float a = Vector3.Distance(upper.position, fore.position);
+            float b = Vector3.Distance(fore.position, hand.position);
+            var toWrist = wrist - upper.position;
+            float d = Mathf.Min(toWrist.magnitude, a + b - 0.002f);
+            var direction = toWrist.normalized;
+            float along = (a * a - b * b + d * d) / (2f * d);
+            float height = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
+            var elbow = upper.position + direction * along + Vector3.ProjectOnPlane(pole, direction).normalized * height;
+            Aim(upper, fore, elbow - upper.position);
+            Aim(fore, hand, wrist - fore.position);
         }
 
         static void Aim(Transform bone, Transform child, Vector3 direction)

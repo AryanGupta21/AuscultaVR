@@ -631,7 +631,7 @@ namespace AuscultaVR.Editor
             return existing;
         }
 
-        static Materials CreateMaterials()
+        internal static Materials CreateMaterials()
         {
             var m = new Materials
             {
@@ -692,7 +692,7 @@ namespace AuscultaVR.Editor
             return material;
         }
 
-        static Texture2D Texture(string path, bool normal = false, int maxSize = 2048)
+        internal static Texture2D Texture(string path, bool normal = false, int maxSize = 2048)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if ((normal && importer.textureType != TextureImporterType.NormalMap) || importer.maxTextureSize != maxSize)
@@ -958,7 +958,7 @@ namespace AuscultaVR.Editor
             return guids.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guids[0]));
         }
 
-        static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             int slash = path.LastIndexOf('/');

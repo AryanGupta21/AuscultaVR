@@ -54,6 +54,8 @@ namespace AuscultaVR.Tests
         public void TearDown()
         {
             Application.runInBackground = savedRunInBackground;
+            foreach (var asset in Resources.FindObjectsOfTypeAll<InputActionAsset>())
+                asset.devices = null;
             InputSystem.RemoveDevice(testMouse);
             foreach (var pointer in realPointers)
                 InputSystem.EnableDevice(pointer);
@@ -77,6 +79,11 @@ namespace AuscultaVR.Tests
             zones = Object.FindObjectsByType<ZoneTrigger>(FindObjectsInactive.Exclude);
             controller = Object.FindAnyObjectByType<TrainerController>();
             driver = Object.FindAnyObjectByType<StethoscopeMouseDriver>();
+            // A Vector2 action follows the largest value among its bound devices, so a real mouse,
+            // even disabled, can outvote the test's when its last position was larger.
+            var testDevices = InputSystem.devices.Where(d => !realPointers.Contains(d)).ToArray();
+            foreach (var asset in Resources.FindObjectsOfTypeAll<InputActionAsset>())
+                asset.devices = testDevices;
             player = Object.FindAnyObjectByType<ZoneAudioPlayer>();
             view = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
 #if UNITY_EDITOR

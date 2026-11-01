@@ -131,3 +131,30 @@ Open points for the user:
 
 - The brief requires proper hair geometry, and Candidate A is bald.
 - Rhonchi demonstrations need licensed audio from outside the study dataset. None has been sourced.
+
+## Premium simulator brief: Milestone 1, Candidate A seated evaluation (2026-11-01)
+
+Built by **AuscultaVR → Build Patient Evaluation Scene** into
+`Assets/_Project/Scenes/Evaluation/PatientEvaluation.unity`, with the same couch, room, lights and
+volume as the Trainer. It is not in the build settings and the production patient is unchanged.
+Pictures: `docs/screenshots/evaluation/`. All were reviewed as Editor camera captures, not on a
+display by a person.
+
+| Check | Result | Finding |
+|---|---|---|
+| Skeleton | PASS | Spine, neck, shoulders, arms, hands and fingers all posed with the `CC_Base_*` bones |
+| Seated pose | PASS | Slight slump, lowered shoulders, hands resting on thighs, curled fingers. A clear improvement on production |
+| Metallic | PASS | 0 on all skin |
+| Skin | PARTIAL | Smoother and less waxy with estimated detail normals, but evenly coloured, slightly orange, and short of real skin. No subsurface scattering |
+| Face | PARTIAL | Believable aged adult at the working distance; soft and doll-like in close-up |
+| Hair | FAIL | Bald. The brief's hair criterion is unmet |
+| Chest and back | PASS | Clean surfaces. Detail is soft, and the heavy chest hides rib landmarks |
+| Build | PARTIAL | Heavy, short neck, large upper arms. This comes from the model and cannot be posed away |
+| Couch contact | PASS | Rests on the cushion; feet hang, normal for an examination couch |
+| Camera compatibility | NOT VERIFIED | Fixed test views only; the five presets were not run with this pose |
+
+The detail normals are estimated from the colour texture. They are a shading aid and do not show
+measured skin relief.
+
+**Recommendation:** usable if a bald, heavy, older patient is acceptable; it will not reach the look
+of the reference image. Pose and shading are close to what this asset can give.

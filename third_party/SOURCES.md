@@ -19,6 +19,8 @@ downloaded on 2026-10-31 unless stated.
 
 These credits must also appear in the application. There is no credits screen yet; add one with the Phase 6 menu.
 
+Evaluation only: `Art/Evaluation/*_detail_normal.png` are computed by `PatientEvaluationBuilder` from the Sketchfab colour textures, so the same CC BY credit applies.
+
 ## No longer used
 
 `Male_Adult_01` from Microsoft Rocketbox (MIT) was the previous patient. Its original stays in `third_party/originals/rocketbox/`.
