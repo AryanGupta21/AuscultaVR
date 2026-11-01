@@ -1,0 +1,80 @@
+# Patient asset evaluation
+
+> Milestones 0 and 1 of the patient realism upgrade, 2026-11-01. Nothing was replaced or downloaded.
+> Figures come from each source's published metadata; **no mesh has been inspected in Unity yet.**
+
+## Milestone 0: audit
+
+| Item | Finding |
+|---|---|
+| Git | clean on `visual-transformation`, 3 commits ahead of `origin`; this file is the checkpoint |
+| Patient | Rocketbox `Male_Adult_01`, 7,436 triangles, baked static by `PatientBuilder` |
+| Gown | No mesh. Painted by `GownPainter` onto one surface, keeping the polo silhouette |
+| Anatomy | HRA lobes, trachea and bronchi merged by lobe; BodyParts3D bones. Fitted by measuring the skin, so a new body refits automatically |
+| Zones | Found by raycasting the body, so they move with a new body. Identity and mapping are in assets that do not change |
+| Reveal | `RevealLit` wraps URP Lit. A separate gown would need the same shader |
+| Tools | No Blender or MakeHuman installed |
+
+## The deciding requirement
+
+The chest piece must touch real skin, and a real gown must sit over it. So the patient needs **a
+modelled bare torso**. Clothing fused into one scan has no skin beneath it, and that rules out most
+of the realistic scans, however good they look.
+
+No suitable gown exists among free downloads: Sketchfab searches for hospital, patient and medical
+gowns returned nothing usable. The gown has to be built for this body.
+
+## Candidates
+
+| Attribute | A. Realistic Old Russian Guy | B. James | C. MakeHuman / MPFB2 | D. Joe |
+|---|---|---|---|---|
+| Source | [Sketchfab](https://sketchfab.com/3d-models/realistic-old-russian-guy-animated-6b8009a6e4f747f59ccadb121adc3679), jungle_jim | [Sketchfab](https://sketchfab.com/3d-models/james-realistic-male-character-3d-model-394c101990a54fa0adfc71d3d967fa2e), jondavila98 | [Blender extension](https://extensions.blender.org/add-ons/mpfb/) | [Sketchfab](https://sketchfab.com/3d-models/joe-realistic-human-3d-model-2a108401fe5547409a3ad666b9b7d6b3), arjunpkrishna |
+| Licence | CC BY | CC BY | Bundled assets and exports CC0; code GPLv3 | CC BY |
+| Format | GLB via Sketchfab | GLB via Sketchfab; `.blend` listed | Your choice from Blender | GLB via Sketchfab |
+| Download size | 121 MB | 25.5 MB | Blender plus extension | 22.2 MB |
+| Triangles | 53,891 | 61,128 | Configurable | 53,360 |
+| Textures | 4K, 18 textures, 16 materials | 4K, 4 textures, 3 materials | Modest bundled skins | 2K, 20 textures, 12 materials |
+| Rig | Yes: animated | Not stated; preview is T-pose | Yes: built in | Separate rigged version on request |
+| Bare torso | **Yes, shirtless in preview** | **Yes, in underwear** | **Yes** | T-shirt; skin beneath unknown |
+| Clothing | Separate, to confirm | Underwear only | Separate meshes | Separate, to confirm |
+| Face, from preview | Strong: aged, individual | Good; bald, gaunt | Weakest: plain and generic | Good but game-like |
+| Unity | glTFast is installed | glTFast; no rig means extra work | FBX or GLB | glTFast; multi-material |
+| Sign-in | Sketchfab account needed | Sketchfab account needed | None | Sketchfab account needed |
+| Verdict | **Recommended** | Reserve, if A fails | Fallback with no account and no licence worry | Rejected: skin under shirt unknown |
+
+### Rejected
+
+| Asset | Why |
+|---|---|
+| Renderpeople Eric, other rigged scans | Clothes fused to the body; no chest skin. The listing also carries a NoAI notice, and its licence label differs between sites |
+| Full Body Scan, Mixed Adult Male, Just Man | Clothed scans; same problem |
+| Male surgical doctor scan | Clothed, and a doctor, not a patient |
+| MetaHuman | Reported as usable in other engines since 2025, but it needs Unreal Engine to export and is a heavy, separate pipeline; Epic's licence text not read |
+| Unity digital humans | Not checked; those demos target HDRP, and this project uses URP |
+| Ready Player Me | Reported shut down in 2026, and stylised |
+| Mixamo | Needs an Adobe account; licence page could not be read |
+| More Rocketbox avatars | Same geometry limit as the current patient |
+
+## Risks in the recommendation
+
+- Sketchfab previews can flatter a model. Topology, UVs and rig quality are unknown until downloaded.
+- Candidate A's page says he "looks a bit like" a named real person. It's a passing remark, but check
+  you are comfortable with that, and that the page's licence still holds.
+- A is an older man, which suits a respiratory patient but changes who the study shows. Check with
+  Dr Soumya.
+- A is 121 MB. Textures may need downsizing, and the repository will grow.
+- CC BY requires credit in the application and `third_party/SOURCES.md`.
+
+## Plan for the gown
+
+Build it as a separate mesh from the chosen body: copy the torso surface, offset it outward, add
+shaped folds, and cut real openings. Blender would make this better, and you have approved it where
+genuinely needed. Static, with no cloth simulation.
+
+Chest access is the hard part. To keep all seven points on real skin with dignity, the proposal is a
+gown worn loose and open at the back, with the front folded down to mid-chest during the examination.
+Whether that looks natural can only be judged on the real mesh.
+
+## Sources
+
+[Sketchfab API](https://api.sketchfab.com/v3/search), [MPFB](https://extensions.blender.org/add-ons/mpfb/), [MPFB licence report](https://www.cgchannel.com/2025/03/check-out-open-source-blender-character-generation-plugin-mpfb-2), [MakeHuman licence FAQ](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html), [Renderpeople Eric](https://sketchfab.com/3d-models/eric-rigged-001-rigged-3d-business-man-a46bc9f67aaa415bb4f3241eef900e7f), [MetaHuman licence report](https://digitalproduction.com/2025/06/05/metahumans-graduate-ready-for-unity-godot-and-the-fab-cash-register/), [Ready Player Me](https://en.wikipedia.org/wiki/Ready_Player_Me)
