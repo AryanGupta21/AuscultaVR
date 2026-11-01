@@ -11,11 +11,12 @@ body = bpy.data.objects["Human"]
 rig = bpy.data.objects["Human.rig"]
 bpy.ops.object.select_all(action="DESELECT")
 # Clothes add a mask that hides the skin beneath them. Only the trousers are kept, so the mask must
-# stay below the waist: the torso has to remain, and hidden legs cannot poke through the cloth.
+# stay on the lower legs: the torso and hips have to remain, or the seated waist shows a gap.
 WAIST = 1.03
+MID_THIGH = 0.72
 for modifier in [m for m in body.modifiers if m.type == "MASK" and m.name != "Hide helpers"]:
     group = body.vertex_groups[modifier.vertex_group]
-    group.remove([v.index for v in body.data.vertices if (body.matrix_world @ v.co).z > WAIST - 0.04])
+    group.remove([v.index for v in body.data.vertices if (body.matrix_world @ v.co).z > MID_THIGH])
 TargetService.bake_targets(body)
 ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, remove_helpers=True)
 clothes = bpy.data.objects["Human.male_casualsuit04"]

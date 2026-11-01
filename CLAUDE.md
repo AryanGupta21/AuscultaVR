@@ -38,6 +38,7 @@ Facts:
   domain reload there breaks the running session with NullReferenceExceptions.
 - Editor code: `EditorSceneManager.OpenScene` unloads unused assets, so load assets after opening
   a scene. A prefab instance takes the prefab's name; rename it if later code looks it up.
+- `TrainerContentBuilder.Build` ends with `Bootstrap` open, not `Trainer`. A rebuilt mesh must be reloaded from disk (see `SaveMesh`), or it draws scrambled.
 - Third-party assets: originals in `third_party/originals/` (git-ignored), record in
   `third_party/SOURCES.md`.
 - Python: `tools/.venv` (3.12). Tests: `tools/.venv/bin/python -m pytest -q tools/tests`.

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AuscultaVR.Anatomy;
 using AuscultaVR.Data;
 using AuscultaVR.Interaction;
@@ -9,7 +10,7 @@ using UnityEngine;
 namespace AuscultaVR.Editor
 {
     /// <summary>
-    /// Builds the patient prefab: the Sketchfab body posed seated and baked to a static mesh, with
+    /// Builds the patient prefab: the MakeHuman body posed seated and baked to a static mesh, with
     /// rib cage and lungs fitted inside the chest. The anatomy comes from other bodies and is scaled
     /// to fit, so it is an educational approximation. Zones are found by raycasting the baked skin.
     /// Patient space: metres, floor at y = 0, facing +Z, patient's left is -X.
@@ -17,7 +18,7 @@ namespace AuscultaVR.Editor
     static class PatientBuilder
     {
         const string ThirdParty = "Assets/_Project/Art/ThirdParty";
-        const string AvatarPath = ThirdParty + "/Sketchfab/PatientBody.glb";
+        const string AvatarPath = ThirdParty + "/MakeHuman/PatientBody.glb";
         const string LungPath = ThirdParty + "/HRA/VH_M_Lung.glb";
         const string BonesPath = ThirdParty + "/BodyParts3D/";
 
@@ -26,14 +27,18 @@ namespace AuscultaVR.Editor
         const float PelvisZ = -0.06f;
         const float CushionSink = 0.006f;
         // Relaxed pose: where the wrist rests, as a share of the thigh and metres above its bone.
-        const float HandAlongThigh = 0.6f;
+        const float HandAlongThigh = 0.74f;
         const float HandAboveThigh = 0.135f;
+        // Inside the gap between chest and arm, where a sideways ray meets only the chest.
+        const float ChestRayStart = 0.19f;
         // Below the arm, on the ribs: higher up a sideways ray stops at the upper arm.
         const float LateralBelowTop = 0.28f;
         // The rig's clavicle bone runs this far below the collarbone seen on the skin.
         const float ClavicleBoneBelowSkin = 0.04f;
         // The rib cage fills this share of the chest measured at the skin.
         const float RibFitToSkin = 0.88f;
+        // Shoulder blades and spine lie close under a slim back, so depth fits tighter than width.
+        const float SkeletonDepthFit = 0.8f;
         const float LungFitToRibs = 0.88f;
         const float ApexBelowRibTop = 0.015f;
         // Moved back so the forward-leaning top of the trachea stays inside this patient's neck.
@@ -46,20 +51,6 @@ namespace AuscultaVR.Editor
             public GameObject Prefab;
             public Vector3 ChestCentre;
         }
-
-        /// <summary>A rigged body, and how its bone names map to the names the pose code uses.</summary>
-        public sealed class BodySource
-        {
-            public string Path;
-            public System.Func<string, string> LogicalName;
-        }
-
-        static readonly BodySource Production = new BodySource
-        {
-            Path = AvatarPath,
-            // Bone names end in a running number, as in CC_Base_L_Thigh_04.
-            LogicalName = n => n.StartsWith("CC_Base_") ? n.Substring(8, n.LastIndexOf('_') - 8) : n,
-        };
 
         struct ZoneSpot
         {
@@ -84,7 +75,7 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var baked = BakeSeatedBody(Production, materials.PatientSurfaces, false, out var surfaces, out float clavicleY);
+            var baked = BakeSeatedBody(materials.PatientSurfaces, out var surfaces, out float clavicleY);
             var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
@@ -105,7 +96,7 @@ namespace AuscultaVR.Editor
             // Depth is fitted to the whole skeleton: the shoulder blades sit behind the ribs.
             var whole = ribs;
             foreach (var part in bounds.Values) whole.Encapsulate(part);
-            var ribScale = new Vector3(frame.Width * RibFitToSkin / ribs.size.x, 1f, frame.Depth * RibFitToSkin / whole.size.z);
+            var ribScale = new Vector3(frame.Width * RibFitToSkin / ribs.size.x, 1f, frame.Depth * SkeletonDepthFit / whole.size.z);
             ribScale.y = (ribScale.x + ribScale.z) * 0.5f;
             skeleton.localScale = ribScale;
             skeleton.localPosition = new Vector3(frame.CentreX - ribs.center.x * ribScale.x,
@@ -165,8 +156,8 @@ namespace AuscultaVR.Editor
         {
             float x = f.Width * 0.27f;
             float back = f.CentreZ - 0.6f, front = f.CentreZ + 0.6f;
-            float lateralZ = f.CentreZ - f.Depth * 0.12f;
-            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY - 0.03f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.75f };
+            float lateralZ = f.CentreZ - f.Depth * 0.3f;
+            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY + 0.01f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.75f };
             yield return new ZoneSpot { PositionId = "anterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "anterior-right", RayOrigin = new Vector3(f.CentreX + x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "posterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.14f, back), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f };
@@ -303,7 +294,7 @@ namespace AuscultaVR.Editor
             float front = Hit(body, new Vector3(0f, y, 1f), Vector3.back).z;
             float back = Hit(body, new Vector3(0f, y, -1f), Vector3.forward).z;
             float centreZ = (front + back) * 0.5f;
-            float side = Mathf.Abs(Hit(body, new Vector3(0.24f, y, centreZ), Vector3.left, true).x);
+            float side = Mathf.Abs(Hit(body, new Vector3(ChestRayStart, y, centreZ), Vector3.left, true).x);
             return new ChestFrame
             {
                 TopY = clavicleY,
@@ -319,7 +310,7 @@ namespace AuscultaVR.Editor
         {
             if (fromCentre)
             {
-                var start = new Vector3(0.24f, origin.y, origin.z);
+                var start = new Vector3(ChestRayStart, origin.y, origin.z);
                 if (body.Raycast(new Ray(start, Vector3.left), out var side, 0.2f)) return side.point;
                 return new Vector3(0.17f, origin.y, origin.z);
             }
@@ -328,13 +319,11 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>Poses the body by aiming bones at target directions, then bakes every surface into one mesh.</summary>
-        static Mesh BakeSeatedBody(BodySource body, Dictionary<string, Material> surfaces, bool relaxed, out Material[] slots, out float clavicleY)
+        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, out Material[] slots, out float clavicleY)
         {
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(body.Path);
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarPath);
             var model = Object.Instantiate(source);
-            // glTFast can leave a scale on the imported root (1.18 on the production body); at 1 the body has its modelled height.
-            model.transform.localScale = Vector3.one;
-            var map = model.GetComponentsInChildren<Transform>().GroupBy(t => body.LogicalName(t.name)).ToDictionary(g => g.Key, g => g.First());
+            var map = model.GetComponentsInChildren<Transform>().GroupBy(t => LogicalBone(t.name)).ToDictionary(g => g.Key, g => g.First());
             Transform B(string n) => map.TryGetValue(n, out var bone) ? bone : null;
 
             B("Hip").position = new Vector3(0f, SeatHeight + PelvisAboveSeat, PelvisZ);
@@ -346,18 +335,10 @@ namespace AuscultaVR.Editor
                 var footRotation = B(s + "_Foot").rotation;
                 Aim(B(s + "_Thigh"), B(s + "_Calf"), new Vector3(0.10f * x, -0.03f, 1f));
                 Aim(B(s + "_Calf"), B(s + "_Foot"), new Vector3(0.02f * x, -1f, -0.08f));
-                B(s + "_Foot").rotation = footRotation;
 
-                if (relaxed)
-                {
-                    B(s + "_Foot").rotation = Quaternion.AngleAxis(16f, Vector3.right) * footRotation;
-                    continue;
-                }
-                Aim(B(s + "_Upperarm"), B(s + "_Forearm"), new Vector3(0.24f * x, -0.88f, 0.26f));
-                Aim(B(s + "_Forearm"), B(s + "_Hand"), new Vector3(-0.16f * x, -0.44f, 0.88f));
-                Aim(B(s + "_Hand"), B(s + "_Mid1"), new Vector3(-0.1f * x, -0.30f, 1f));
+                B(s + "_Foot").rotation = Quaternion.AngleAxis(16f, Vector3.right) * footRotation;
             }
-            if (relaxed) RelaxUpperBody(B);
+            RelaxUpperBody(B);
 
             clavicleY = (B("L_Clavicle").position.y + B("R_Clavicle").position.y) * 0.5f + ClavicleBoneBelowSkin;
 
@@ -399,16 +380,8 @@ namespace AuscultaVR.Editor
             for (int i = 0; i < slots.Length; i++)
                 mesh.SetTriangles(triangles[slots[i]], i);
             mesh.RecalculateBounds();
-            if (relaxed) mesh.RecalculateTangents();
+            mesh.RecalculateTangents();
             return mesh;
-        }
-
-        /// <summary>The candidate under review, baked apart from the production patient's mesh.</summary>
-        public static Mesh BakeRelaxedBody(string meshName, Dictionary<string, Material> surfaces, out Material[] slots, BodySource body = null)
-        {
-            var mesh = BakeSeatedBody(body ?? Production, surfaces, true, out slots, out _);
-            mesh.name = meshName;
-            return TrainerContentBuilder.SaveMesh(mesh);
         }
 
         /// <summary>Slight slump, lowered shoulders, and hands resting on the thighs with curled fingers.</summary>
@@ -429,7 +402,7 @@ namespace AuscultaVR.Editor
                 var thigh = B(s + "_Thigh").position;
                 var knee = B(s + "_Calf").position;
                 var wrist = Vector3.Lerp(thigh, knee, HandAlongThigh) + Vector3.up * HandAboveThigh + Vector3.right * x * 0.015f;
-                var pole = new Vector3(0.62f * x, -0.15f, -0.75f);
+                var pole = new Vector3(0.85f * x, -0.15f, -0.2f);
                 Reach(B(s + "_Upperarm"), B(s + "_Forearm"), B(s + "_Hand"), wrist, pole);
 
                 var hand = B(s + "_Hand");
@@ -439,20 +412,11 @@ namespace AuscultaVR.Editor
                 var thumbInward = Vector3.Cross(Vector3.up, axis) * -x;
                 float roll = Vector3.SignedAngle(palmWidth, thumbInward, axis);
                 hand.rotation = Quaternion.AngleAxis(roll, axis) * hand.rotation;
-                // Share the roll along the forearm, so the wrist does not wring.
+                // The rig has no twist bones, so the forearm takes half the roll to spare the wrist.
                 var forearm = (hand.position - B(s + "_Forearm").position).normalized;
-                if (B(s + "_ForearmTwist01") != null)
-                {
-                    Turn(B(s + "_ForearmTwist01"), forearm, roll * 0.33f);
-                    Turn(B(s + "_ForearmTwist02"), forearm, roll * 0.66f);
-                }
-                else
-                {
-                    // No twist bones: the forearm takes half the roll, and the hand keeps its aim.
-                    var handRotation = hand.rotation;
-                    Turn(B(s + "_Forearm"), forearm, roll * 0.5f);
-                    hand.rotation = handRotation;
-                }
+                var handRotation = hand.rotation;
+                Turn(B(s + "_Forearm"), forearm, roll * 0.5f);
+                hand.rotation = handRotation;
 
                 var curlAxis = Vector3.Cross(Vector3.up, axis).normalized;
                 foreach (var finger in new[] { "Index", "Mid", "Ring", "Pinky" })
@@ -462,6 +426,29 @@ namespace AuscultaVR.Editor
                     Turn(B($"{s}_{finger}3"), curlAxis, 14f);
                 }
             }
+        }
+
+        /// <summary>Maps the MakeHuman game-engine rig onto the names the pose code uses.</summary>
+        static string LogicalBone(string bone)
+        {
+            switch (bone)
+            {
+                case "pelvis": return "Hip";
+                case "spine_01": return "Waist";
+                case "spine_03": return "Spine02";
+                case "neck_01": return "NeckTwist01";
+                case "head": return "Head";
+            }
+            var finger = Regex.Match(bone, "^(index|middle|ring|pinky)_0([123])_([lr])$");
+            if (finger.Success)
+            {
+                string name = finger.Groups[1].Value == "middle" ? "Mid" : char.ToUpperInvariant(finger.Groups[1].Value[0]) + finger.Groups[1].Value.Substring(1);
+                return $"{finger.Groups[3].Value.ToUpperInvariant()}_{name}{finger.Groups[2].Value}";
+            }
+            var limb = Regex.Match(bone, "^(thigh|calf|foot|clavicle|upperarm|lowerarm|hand)_([lr])$");
+            if (!limb.Success) return bone;
+            string part = limb.Groups[1].Value == "lowerarm" ? "Forearm" : char.ToUpperInvariant(limb.Groups[1].Value[0]) + limb.Groups[1].Value.Substring(1);
+            return $"{limb.Groups[2].Value.ToUpperInvariant()}_{part}";
         }
 
         static void Turn(Transform bone, Vector3 axis, float degrees)

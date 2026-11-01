@@ -186,3 +186,8 @@ the remaining faults are in materials rather than the model.
 
 Fault found on the way: re-saving a changed mesh with `CopySerialized` left stale GPU data, drawing
 missing or scrambled surfaces. `SaveMesh` now reloads the mesh from disk.
+
+**Adopted 2026-11-01.** The slim body replaced Candidate A in production. Candidate A and the
+evaluation scenes were removed from the project; its original stays in `third_party/originals/`, and
+its pictures in `docs/screenshots/evaluation/`. Eyes and skin were tinted, and the elbows moved
+forward because the guard on zone placement showed the arms covering the lateral zones.

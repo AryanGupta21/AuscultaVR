@@ -149,7 +149,7 @@ TrainerController ──► ZoneContactTracker ──► ContactStarted/Ended
        └─ ContactLabel, events for the Phase 5 logger
 ```
 
-**Patient.** `PatientBuilder` poses the Sketchfab body seated on the couch edge and bakes it to a
+**Patient.** `PatientBuilder` poses the MakeHuman body seated on the couch edge and bakes it to a
 static mesh, then fits rib cage and lungs inside. Sources: `third_party/SOURCES.md`. Details and
 limits: `docs/visual-transformation-plan.md`. **AuscultaVR → Build Trainer Content**
 (`TrainerContentBuilder`) regenerates meshes, materials, prefabs and the scene content, and can be

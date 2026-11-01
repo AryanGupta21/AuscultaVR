@@ -128,7 +128,7 @@ recorded sound arose.
 
 | Milestone | State |
 |---|---|
-| 2 Patient, room | Patient replaced on 2026-11-01 with "Realistic Old Russian Guy" (`docs/patient-asset-evaluation.md`), posed seated and baked static. **No gown yet**: chest bare, shorts on. Room is procedural with CC0 surfaces |
+| 2 Patient, room | Patient replaced on 2026-11-01 with a slim MakeHuman body (`docs/patient-asset-evaluation.md`), posed seated and baked static. **No gown yet**: chest bare, temporary trousers. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
 | 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
@@ -146,20 +146,20 @@ training conditions stay identical.
 
 Meaning, ids, audio mapping and log values are unchanged. Patient space, metres.
 
-Current positions, on the patient adopted on 2026-11-01:
+Current positions, on the slim patient adopted on 2026-11-01:
 
 | Zone | Position |
 |---|---|
-| `trachea` | (0.000, 1.101, 0.013) |
-| `anterior-left` | (-0.095, 1.031, 0.078) |
-| `anterior-right` | (0.095, 1.031, 0.078) |
-| `posterior-left` | (-0.095, 0.991, -0.189) |
-| `posterior-right` | (0.095, 0.991, -0.189) |
-| `lateral-left` | (-0.175, 0.851, -0.071) |
-| `lateral-right` | (0.175, 0.851, -0.071) |
+| `trachea` | (0.000, 1.126, 0.048) |
+| `anterior-left` | (-0.091, 1.016, 0.057) |
+| `anterior-right` | (0.091, 1.016, 0.057) |
+| `posterior-left` | (-0.091, 0.976, -0.136) |
+| `posterior-right` | (0.091, 0.976, -0.136) |
+| `lateral-left` | (-0.127, 0.836, -0.087) |
+| `lateral-right` | (0.127, 0.836, -0.087) |
 
 All seven sit on bare skin. The build fails if a zone lands outside the chest, for example on an arm.
-The lateral points sit lower than before because the arms hang closer to the body at the old height.
+The elbows are held forward and out so the lateral points stay open from the side views.
 
 Earlier positions, for the record:
 
@@ -178,16 +178,19 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 
 ### Limits
 
-- The patient has about 52,000 triangles, and the torso only 3,892. There is no skin normal or
-  roughness map, so rib and collarbone relief is soft in close-up.
-- The patient has no gown yet. The real gown mesh is the next milestone.
-- The patient's feet hang about 12 cm above the floor from the 50 cm couch.
+- The patient has about 38,000 triangles and a 2K skin. Its normal map is estimated from the colour
+  texture, so it is a shading aid, not measured relief. The face is plain in close-up.
+- The patient has no gown yet, and the trousers are a stock outfit cut at the waist. The real gown
+  mesh is the next milestone.
+- The patient's feet hang above the floor from the 50 cm couch.
 - The tubing is a rigid mesh, so it can clip into the hand or thigh.
 - The monitor is deliberately off, so that no vital signs are invented.
 - Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
   are scaled uniformly and sit at the top of the ribs. The airway and lungs are moved 2.2 cm back so
   the trachea stays inside the neck, and the skeleton's top is set 4 cm above the rig's clavicle bone
-  to match the collarbone on the skin. All 12 parts were measured inside the skin. **Educational approximation, not medically
+  to match the collarbone on the skin. Skeleton depth fits at 80 % of the chest. By vertex samples,
+  lungs, airway, ribs, sternum and clavicles are inside the skin; a small part of the shoulder blades
+  (63 of 1,508 samples) and spine (6 of 1,562) reaches it, seen only with the reveal on. **Educational approximation, not medically
   reviewed.** The zone to lobe table above is still a draft.
 - The highlight never shows where a recorded sound arose.
 - Pose is baked, so there is no breathing or other motion.

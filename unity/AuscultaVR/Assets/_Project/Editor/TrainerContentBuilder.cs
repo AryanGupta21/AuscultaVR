@@ -50,7 +50,11 @@ namespace AuscultaVR.Editor
         const string ContentRootName = "TrainerContent";
         const string RoundedSpritePath = "Assets/_Project/Art/UI/Rounded.png";
         const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
-        const string PatientTextures = "Assets/_Project/Art/ThirdParty/Sketchfab/Textures/";
+        // The room's bright light washes out the pale stock skin; the iris texture is too red.
+        static readonly Color SkinTint = new Color(0.93f, 0.81f, 0.72f);
+        static readonly Color EyeTint = new Color(0.74f, 0.86f, 0.86f);
+        static readonly Color TrousersTint = new Color(0.42f, 0.47f, 0.58f);
+        const string PatientTextures = "Assets/_Project/Art/ThirdParty/MakeHuman/Textures/";
 
         static readonly Color UiPanel = new Color(0.07f, 0.11f, 0.17f, 0.94f);
         static readonly Color UiButton = new Color(0.16f, 0.23f, 0.31f);
@@ -665,26 +669,32 @@ namespace AuscultaVR.Editor
             return m;
         }
 
-        /// <summary>Skin takes the reveal shader. The eyes, mouth and lashes stay out of the reveal's reach.</summary>
+        /// <summary>Surfaces by their names in the model. Skin takes the reveal shader; the face parts stay out of it.</summary>
         static Dictionary<string, Material> PatientSurfaces()
         {
-            var shorts = RevealMaterial("PatientShorts", PatientTextures + "Pants_color.jpg");
+            const string skinTexture = "middleage_lightskinned_male_diffuse2.png";
+            var skin = RevealMaterial("SkinBody", PatientTextures + skinTexture);
+            skin.SetTexture("_BumpMap", SkinDetailNormals.For(PatientTextures, skinTexture));
+            skin.SetColor("_BaseColor", SkinTint);
+            skin.SetFloat("_Smoothness", 0.34f);
+            skin.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(skin);
+
+            var eyes = CutoutMaterial("Eyes", PatientTextures + "brown_eye.png");
+            eyes.SetColor("_BaseColor", EyeTint);
+            var trousers = PatientLit("Trousers", "male_casualsuit04_diffuse.png", 0.2f);
+            trousers.SetColor("_BaseColor", TrousersTint);
             return new Dictionary<string, Material>
             {
-                ["Std_Skin_Body"] = RevealMaterial("SkinBody", PatientTextures + "Std_Skin_Body_color.png", 4096),
-                ["Std_Skin_Head"] = RevealMaterial("SkinHead", PatientTextures + "Std_Skin_Head_color.png", 4096),
-                ["Std_Skin_Arm"] = RevealMaterial("SkinArm", PatientTextures + "Std_Skin_Arm_color.png"),
-                ["Std_Skin_Leg"] = RevealMaterial("SkinLeg", PatientTextures + "Std_Skin_Leg_color.png"),
-                ["Pants"] = shorts,
-                ["Trim"] = shorts,
-                ["Waistband"] = shorts,
-                ["Std_Nails"] = RevealMaterial("Nails", PatientTextures + "Std_Nails_color.png"),
-                ["Eye_Left"] = PatientLit("EyeLeft", "Eye_Left_color.png", 0.6f),
-                ["Eye_Right"] = PatientLit("EyeRight", "Eye_Right_color.png", 0.6f),
-                ["Std_Upper_Teeth"] = PatientLit("TeethUpper", "Std_Upper_Teeth_color.jpg", 0.5f),
-                ["Std_Lower_Teeth"] = PatientLit("TeethLower", "Std_Lower_Teeth_color.jpg", 0.5f),
-                ["Std_Tongue"] = PatientLit("Tongue", "Std_Tongue_color.jpg", 0.4f),
-                ["Std_Eyelash"] = CutoutMaterial("Eyelash", PatientTextures + "Std_Eyelash_color.png"),
+                ["Human.body"] = skin, ["Human.nipple"] = skin, ["Human.lips"] = skin, ["Human.fingernails"] = skin,
+                ["Human.toenails"] = skin, ["Human.ears"] = skin, ["Human.genitals"] = skin,
+                ["Human.high-poly"] = eyes,
+                ["Human.teeth_base"] = PatientLit("Teeth", "teeth.png", 0.5f),
+                ["Human.tongue01"] = PatientLit("Tongue", "tongue01_diffuse.png", 0.4f),
+                ["Human.male_casualsuit04"] = trousers,
+                ["Human.short04"] = CutoutMaterial("Hair", PatientTextures + "short04_diffuse.png"),
+                ["Human.eyebrow001"] = CutoutMaterial("Brows", PatientTextures + "eyebrow001.png"),
+                ["Human.eyelashes01"] = CutoutMaterial("Lashes", PatientTextures + "eyelashes01.png"),
             };
         }
 

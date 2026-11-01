@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 7cdbbf78818ec45b49b8944fd29a3a89, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _NORMALMAP
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -24,11 +25,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 7b6ac6a357fc84a3086db53afd2dcf77, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6059993fb09b5489598bdc25bff0037c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 57c027415b7df4c78934530eff54cd1d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
@@ -54,10 +55,10 @@ Material:
     - _Cutoff: 0.5
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _Smoothness: 0.26
+    - _Smoothness: 0.34
     - _Surface: 0
     m_Colors:
-    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 0.93, g: 0.81, b: 0.72, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RevealRimColor: {r: 0.2, g: 0.65, b: 0.8, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
