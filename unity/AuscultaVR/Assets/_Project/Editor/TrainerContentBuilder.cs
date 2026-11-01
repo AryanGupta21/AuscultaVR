@@ -51,6 +51,8 @@ namespace AuscultaVR.Editor
         const string RoundedSpritePath = "Assets/_Project/Art/UI/Rounded.png";
         const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
         // The room's bright light washes out the pale stock skin; the iris texture is too red.
+        // Above the middle of the ribs, so the head and shoulders stay in a close view.
+        const float OrbitAboveChest = 0.08f;
         static readonly Color SkinTint = new Color(0.93f, 0.81f, 0.72f);
         static readonly Color EyeTint = new Color(0.74f, 0.86f, 0.86f);
         static readonly Color TrousersTint = new Color(0.42f, 0.47f, 0.58f);
@@ -248,7 +250,7 @@ namespace AuscultaVR.Editor
             var orbitTarget = patientRoot.transform.Find("OrbitTarget");
             if (orbitTarget != null)
             {
-                orbitTarget.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.01f, 0f);
+                orbitTarget.localPosition = patientResult.ChestCentre + new Vector3(0f, OrbitAboveChest, 0f);
                 orbitTarget.localRotation = Quaternion.identity;
             }
 
@@ -946,10 +948,10 @@ namespace AuscultaVR.Editor
             camera.fieldOfView = 41f;
             PrefabUtility.RecordPrefabInstancePropertyModifications(camera);
             controller.FindProperty("maxDistance").floatValue = 2.45f;
-            controller.FindProperty("minDistance").floatValue = 0.7f;
+            controller.FindProperty("minDistance").floatValue = 0.6f;
             controller.FindProperty("startYaw").floatValue = 338f;
-            controller.FindProperty("startPitch").floatValue = 7f;
-            controller.FindProperty("startDistance").floatValue = 1.85f;
+            controller.FindProperty("startPitch").floatValue = 12f;
+            controller.FindProperty("startDistance").floatValue = 1.4f;
             controller.FindProperty("smoothTime").floatValue = 0.2f;
             controller.FindProperty("viewFull").objectReferenceValue = Action(actions, "ViewFull");
             controller.ApplyModifiedProperties();

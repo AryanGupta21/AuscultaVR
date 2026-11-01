@@ -108,10 +108,24 @@ namespace AuscultaVR.Tests
                 orbit.SetPreset(PresetFor(zone.Zone.PositionId));
                 yield return new WaitForSecondsRealtime(0.7f);
                 var ray = view.ScreenPointToRay(view.WorldToScreenPoint(zone.transform.position));
+                var inView = view.WorldToViewportPoint(zone.transform.position);
+                Assert.IsTrue(inView.x > 0f && inView.x < 1f && inView.y > 0f && inView.y < 1f, zone.name + " must be on screen in its view");
                 Assert.IsTrue(Physics.Raycast(ray, out var hit, 5f, body), zone.name);
                 Assert.Less(Vector3.Distance(hit.point, zone.transform.position), zone.GetComponent<SphereCollider>().radius, zone.name);
                 Assert.AreEqual("Skin", hit.collider.name, zone.name + " must be reached on skin, not on the gown");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator StartViewFramesHeadToWaistClosely()
+        {
+            yield return LoadTrainer();
+            yield return new WaitForSecondsRealtime(0.1f);
+            float head = view.WorldToViewportPoint(new Vector3(0f, 1.4f, 0f)).y;
+            float waist = view.WorldToViewportPoint(new Vector3(0f, 0.75f, 0.06f)).y;
+            Assert.Less(head, 1f, "the head must stay in view");
+            Assert.Greater(waist, 0f, "the waist must stay in view");
+            Assert.That(head - waist, Is.InRange(0.6f, 0.75f), "the patient should fill most of the view's height");
         }
 
         [UnityTest]

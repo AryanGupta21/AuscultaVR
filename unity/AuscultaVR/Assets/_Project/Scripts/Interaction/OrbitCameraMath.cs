@@ -47,10 +47,10 @@ namespace AuscultaVR.Interaction
             }
         }
 
-        /// <summary>Pitch (degrees) for a preset view, slightly above the chest.</summary>
+        /// <summary>Pitch (degrees) for a preset view: an examiner standing and looking down a little.</summary>
         public static float PresetPitch(ViewPreset preset)
         {
-            return preset == ViewPreset.FullPatient ? 12f : 8f;
+            return preset == ViewPreset.FullPatient ? 12f : 10f;
         }
 
         /// <summary>Distance (metres) for a preset view: close on the chest, further for the whole patient.</summary>
@@ -60,8 +60,8 @@ namespace AuscultaVR.Interaction
             {
                 case ViewPreset.FullPatient: return 2.4f;
                 case ViewPreset.PatientLeft:
-                case ViewPreset.PatientRight: return 1.7f;
-                default: return 1.75f;
+                case ViewPreset.PatientRight: return 1.3f;
+                default: return 1.35f;
             }
         }
     }

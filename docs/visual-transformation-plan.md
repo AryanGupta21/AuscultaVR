@@ -209,10 +209,13 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 - The reveal edge is a dither, which shows as a fine dot pattern when close. At the lateral zones it
   shows little, because only the edge of the lung lies under them. The arm limit assumes the patient
   stays centred on x = 0 with no rotation.
-- Audio level at the start view: moving the camera back to about 1.7 m would have made the 3D sound
-  quieter, so rolloff `minDistance` went from 1.0 to 1.25 m. That keeps about **-3.3 dB** against
-  the 2D clip, the level before this change (calculated). It does change 3D training presentation
-  slightly at other distances. Not measured at the headphones.
+- Camera: closer views adopted 2026-11-01, at 41 degrees, orbiting 8 cm above the chest centre. Start
+  338/12 degrees at 1.4 m; front and back 1.35 m; sides 1.3 m; full patient 2.4 m; zoom 0.6 to 2.45 m.
+  Head to waist fills 61 to 68 % of the view height in the close views.
+- Audio level: the closer camera allowed rolloff `minDistance` to return from 1.25 m to the 1.0 m it
+  had before this work. Calculated 3D level against the 2D clip at the start view: **-2.3 to -3.8 dB**
+  across the seven zones, about the -3.3 dB of the Phase 4 design. In the full-patient view it is
+  about -7 to -8 dB. Not measured at the headphones.
 - Frame rate not established: the Editor throttled itself while unfocused. Render thread time was
   about 1.5 ms at 1316x889 on an Apple M4, with about 146,000 triangles in the anatomy view.
 
