@@ -131,7 +131,7 @@ recorded sound arose.
 | 2 Patient, room | Patient replaced on 2026-11-01 with a slim MakeHuman body (`docs/patient-asset-evaluation.md`), posed seated and baked static. A separate gown mesh is worn lowered to the waist. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done, reworked 2026-11-01. `AuscultaVR/RevealLit`: dithered clip of the skin facing the viewer only, so its dark inner face stays behind the lungs and the room never shows through. Arms stay whole; bones show only inside the reveal; ribs thin in the combined view |
-| 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
+| 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement. Clinician hand and coat sleeve added 2026-11-01: shown only while the chest-piece is placed, in free listening and sessions alike. The hand gives no information about the sound |
 | 6 UI | Partial. Responsive panel, control guide, waveform and captions. No icons or redesigned results view |
 | 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
 
@@ -188,7 +188,11 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 - Re-running the drape needs Blender, and its result can change between runs. If the pose changes,
   export the body again (AuscultaVR → Export Body For Gown Drape) and redrape.
 - The patient's feet hang above the floor from the 50 cm couch.
-- The tubing is a rigid mesh, so it can clip into the hand or thigh.
+- The tubing is a rigid mesh that moves with the chest-piece, so it can clip the thigh or gown.
+- The clinician's hand is one baked grip fixed to the chest-piece, baked from the patient's body model
+  (`ClinicianHandBuilder`). It does not bend to the body. It stays clear of the skin at six zones and
+  reaches about 4 mm into the neck at `trachea` (13 of 1,862 vertices). Its wrist does not flex; the
+  sleeve turns with the camera, can pass through the thigh, and has no real shoulder.
 - The monitor is deliberately off, so that no vital signs are invented.
 - Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
   are scaled uniformly and sit at the top of the ribs. The airway and lungs are moved 2.2 cm back so

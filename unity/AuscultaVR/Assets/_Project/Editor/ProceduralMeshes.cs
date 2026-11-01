@@ -16,12 +16,35 @@ namespace AuscultaVR.Editor
         {
             var path = new[]
             {
-                new Vector3(0f, 0f, -0.03f), new Vector3(0f, -0.03f, -0.07f), new Vector3(0.02f, -0.1f, -0.11f),
-                new Vector3(0.05f, -0.2f, -0.13f), new Vector3(0.05f, -0.31f, -0.13f),
+                new Vector3(0f, -0.018f, -0.012f), new Vector3(-0.012f, -0.065f, -0.03f), new Vector3(-0.01f, -0.13f, -0.075f),
+                new Vector3(0.03f, -0.22f, -0.115f), new Vector3(0.05f, -0.31f, -0.13f),
             };
             float[] radii = { 0.0045f, 0.0045f, 0.0045f, 0.0045f, 0.0045f };
             var mesh = Tube(path, radii);
             mesh.name = "StethoscopeTube";
+            return mesh;
+        }
+
+        /// <summary>A coat sleeve along +Z, bent at the elbow and creased, long enough to leave any view.</summary>
+        public static Mesh Sleeve()
+        {
+            var path = new[]
+            {
+                Vector3.zero, new Vector3(0.002f, 0f, 0.07f), new Vector3(0.006f, 0f, 0.13f), new Vector3(0.012f, -0.002f, 0.19f),
+                new Vector3(0.02f, -0.004f, 0.25f), new Vector3(0.032f, -0.008f, 0.32f), new Vector3(0.06f, -0.016f, 0.44f),
+                new Vector3(0.11f, -0.03f, 0.62f), new Vector3(0.3f, -0.08f, 1.5f), new Vector3(0.7f, -0.2f, 4f),
+            };
+            var radii = new[] { 0.04f, 0.0425f, 0.0405f, 0.0445f, 0.042f, 0.0465f, 0.0445f, 0.05f, 0.054f, 0.056f };
+            var mesh = Tube(path, radii);
+            mesh.name = "CoatSleeve";
+            return mesh;
+        }
+
+        /// <summary>The turned-back cuff at the wrist.</summary>
+        public static Mesh Cuff()
+        {
+            var mesh = Tube(new[] { Vector3.zero, new Vector3(0f, 0f, 0.022f), new Vector3(0f, 0f, 0.045f) }, new[] { 0.042f, 0.044f, 0.046f });
+            mesh.name = "CoatCuff";
             return mesh;
         }
 

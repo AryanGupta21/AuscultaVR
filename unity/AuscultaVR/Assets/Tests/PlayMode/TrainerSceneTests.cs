@@ -249,6 +249,7 @@ namespace AuscultaVR.Tests
             yield return new WaitForSecondsRealtime(0.3f);
 
             Assert.IsTrue(driver.IsPlaced, DriverInputState(screen));
+            Assert.IsTrue(driver.GetComponent<ClinicianHandPresenter>().IsShown, "the hand must hold a placed chest-piece");
             Assert.Less(Vector3.Distance(driver.transform.position, zone.transform.position), 0.03f);
             Assert.Greater(Vector3.Dot(driver.transform.forward, zone.transform.forward), 0.7f, "chest-piece must face the skin");
             Assert.AreSame(zone, controller.ActiveZone);
@@ -259,6 +260,8 @@ namespace AuscultaVR.Tests
             yield return new WaitForFixedUpdate();
 
             Assert.IsFalse(driver.IsPlaced);
+            yield return null;
+            Assert.IsFalse(driver.GetComponent<ClinicianHandPresenter>().IsShown, "no hand on the resting stethoscope");
             Assert.AreEqual(restPosition, driver.transform.position);
             Assert.IsNull(controller.ActiveZone);
         }

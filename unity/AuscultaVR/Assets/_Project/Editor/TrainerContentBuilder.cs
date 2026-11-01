@@ -164,6 +164,29 @@ namespace AuscultaVR.Editor
             shadowRenderer.sharedMaterial = m.ContactShadow;
             shadowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            var handObject = new GameObject("ClinicianHand");
+            handObject.transform.SetParent(root.transform, false);
+            handObject.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ClinicianHandBuilder.Build(out var wristPoint));
+            handObject.AddComponent<MeshRenderer>().sharedMaterial = m.ClinicianSkin;
+            handObject.SetActive(false);
+            var wrist = new GameObject("Wrist").transform;
+            wrist.SetParent(root.transform, false);
+            wrist.localPosition = wristPoint;
+            var arm = new GameObject("ClinicianArm");
+            arm.transform.SetParent(root.transform, false);
+            foreach (var part in new[] { ProceduralMeshes.Sleeve(), ProceduralMeshes.Cuff() })
+            {
+                var piece = new GameObject(part.name);
+                piece.transform.SetParent(arm.transform, false);
+                piece.AddComponent<MeshFilter>().sharedMesh = SaveMesh(part);
+                // Slightly flat, as a forearm is, rather than a perfect tube.
+                piece.transform.localScale = new Vector3(0.9f, 1f, 1f);
+                var pieceRenderer = piece.AddComponent<MeshRenderer>();
+                pieceRenderer.sharedMaterial = m.Coat;
+                pieceRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            arm.SetActive(false);
+
             var tip = new GameObject("Tip") { layer = tipLayer };
             tip.transform.SetParent(root.transform, false);
             var collider = tip.AddComponent<SphereCollider>();
@@ -174,7 +197,8 @@ namespace AuscultaVR.Editor
             body.useGravity = false;
             tip.AddComponent<StethoscopeTip>();
 
-            root.AddComponent<StethoscopeMouseDriver>();
+            var stethoscopeDriver = root.AddComponent<StethoscopeMouseDriver>();
+            root.AddComponent<ClinicianHandPresenter>().Configure(stethoscopeDriver, null, handObject, arm.transform, wrist);
             root.AddComponent<VisualPulseFeedback>().Configure(ring.transform);
             root.AddComponent<GamepadRumbleFeedback>();
 
@@ -263,6 +287,10 @@ namespace AuscultaVR.Editor
             driver.Configure(camera, Action(actions, "Place"), Action(actions, "Point"), 1 << bodyLayer, rest,
                 (RectTransform)panel.transform);
             PrefabUtility.RecordPrefabInstancePropertyModifications(driver);
+            var clinicianHand = stethoscope.GetComponent<ClinicianHandPresenter>();
+            clinicianHand.Configure(driver, camera, stethoscope.transform.Find("ClinicianHand").gameObject,
+                stethoscope.transform.Find("ClinicianArm"), stethoscope.transform.Find("Wrist"));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(clinicianHand);
 
             var controllerObject = new GameObject("TrainerController");
             controllerObject.transform.SetParent(content.transform, false);
@@ -651,6 +679,8 @@ namespace AuscultaVR.Editor
             {
                 PatientSurfaces = PatientSurfaces(),
                 Gown = GownMaterial(),
+                ClinicianSkin = ClinicianSkinMaterial(),
+                Coat = LitMaterial("CoatSleeve", new Color(0.84f, 0.86f, 0.88f), 0.1f),
                 Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
                 Lung = LitMaterial("LungTissue", new Color(0.86f, 0.42f, 0.45f), 0.55f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
@@ -703,6 +733,15 @@ namespace AuscultaVR.Editor
                 ["Human.eyebrow001"] = CutoutMaterial("Brows", PatientTextures + "eyebrow001.png"),
                 ["Human.eyelashes01"] = CutoutMaterial("Lashes", PatientTextures + "eyelashes01.png"),
             };
+        }
+
+        // Plain Lit, so the reveal around the chest-piece never opens the hand holding it.
+        static Material ClinicianSkinMaterial()
+        {
+            var material = LitMaterial("ClinicianSkin", new Color(0.8f, 0.64f, 0.54f), 0.3f);
+            material.SetTexture("_BaseMap", Texture(PatientTextures + "middleage_lightskinned_male_diffuse2.png"));
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         static Material GownMaterial()
