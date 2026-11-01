@@ -42,7 +42,8 @@ namespace AuscultaVR.Editor
         const float RibFitToSkin = 0.88f;
         // Shoulder blades and spine lie close under a slim back, so depth fits tighter than width.
         const float SkeletonDepthFit = 0.8f;
-        const float LungFitToRibs = 0.88f;
+        // Lungs per axis, as shares of the rib cage: real lungs stop above the costal margin.
+        static readonly Vector3 LungFitToRibs = new Vector3(0.86f, 0.74f, 0.84f);
         const float ApexBelowRibTop = 0.015f;
         // Moved back so the forward-leaning top of the trachea stays inside this patient's neck.
         const float AirwayBack = 0.022f;
@@ -53,6 +54,7 @@ namespace AuscultaVR.Editor
         {
             public GameObject Prefab;
             public Vector3 ChestCentre;
+            public float ChestHalfWidth;
         }
 
         struct ZoneSpot
@@ -133,7 +135,7 @@ namespace AuscultaVR.Editor
 
             BuildGown(root.transform, materials.Gown, bodyLayer);
 
-            var result = new Result { ChestCentre = chestCentre };
+            var result = new Result { ChestCentre = chestCentre, ChestHalfWidth = frame.Width * 0.5f };
             if (problems.Count == 0)
                 result.Prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/_Project/Prefabs/Patient.prefab");
             Object.DestroyImmediate(root);
@@ -244,6 +246,8 @@ namespace AuscultaVR.Editor
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The skin's shadow is whole, so it would otherwise leave everything inside in the dark.
+            renderer.receiveShadows = false;
             renderer.enabled = false;
             return go;
         }
@@ -274,11 +278,12 @@ namespace AuscultaVR.Editor
 
             var lobeBounds = lobes[0].sharedMesh.bounds;
             foreach (var lobe in lobes) lobeBounds.Encapsulate(lobe.sharedMesh.bounds);
-            // Uniform, so the lungs keep their shape: the rib cage reaches lower than the lungs do.
-            float scale = Mathf.Min(ribs.size.x * LungFitToRibs / lobeBounds.size.x, ribs.size.z * LungFitToRibs / lobeBounds.size.z);
-            system.localScale = Vector3.one * scale;
-            var centre = new Vector3(ribs.center.x, ribs.max.y - ApexBelowRibTop - lobeBounds.extents.y * scale, ribs.center.z - AirwayBack);
-            system.localPosition = centre - lobeBounds.center * scale;
+            // Per axis: the model comes from a deeper chest than this slim patient's, so a single scale
+            // set by depth left the lungs half the width of the ribs.
+            var scale = Vector3.Scale(ribs.size, new Vector3(LungFitToRibs.x / lobeBounds.size.x, LungFitToRibs.y / lobeBounds.size.y, LungFitToRibs.z / lobeBounds.size.z));
+            system.localScale = scale;
+            var centre = new Vector3(ribs.center.x, ribs.max.y - ApexBelowRibTop - lobeBounds.extents.y * scale.y, ribs.center.z - AirwayBack);
+            system.localPosition = centre - Vector3.Scale(lobeBounds.center, scale);
             return system;
         }
 
@@ -301,6 +306,8 @@ namespace AuscultaVR.Editor
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The skin's shadow is whole, so it would otherwise leave everything inside in the dark.
+            renderer.receiveShadows = false;
             renderer.enabled = false;
             return result;
         }

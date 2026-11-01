@@ -130,7 +130,7 @@ recorded sound arose.
 |---|---|
 | 2 Patient, room | Patient replaced on 2026-11-01 with a slim MakeHuman body (`docs/patient-asset-evaluation.md`), posed seated and baked static. A separate gown mesh is worn lowered to the waist. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
-| 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
+| 4 Reveal | Done, reworked 2026-11-01. `AuscultaVR/RevealLit`: dithered clip of the skin facing the viewer only, so its dark inner face stays behind the lungs and the room never shows through. Arms stay whole; bones show only inside the reveal; ribs thin in the combined view |
 | 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
 | 6 UI | Partial. Responsive panel, control guide, waveform and captions. No icons or redesigned results view |
 | 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
@@ -193,12 +193,18 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 - Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
   are scaled uniformly and sit at the top of the ribs. The airway and lungs are moved 2.2 cm back so
   the trachea stays inside the neck, and the skeleton's top is set 4 cm above the rig's clavicle bone
-  to match the collarbone on the skin. Skeleton depth fits at 80 % of the chest. By vertex samples,
-  lungs, airway, ribs, sternum and clavicles are inside the skin; a small part of the shoulder blades
-  (63 of 1,508 samples) and spine (6 of 1,562) reaches it, seen only with the reveal on. **Educational approximation, not medically
+  to match the collarbone on the skin. Skeleton depth fits at 80 % of the chest. The lungs are scaled
+  per axis to fill the rib cage (x 0.98, y 1.07, z 0.69), so they are flattened front to back by
+  about 30 % against their source shape; the airway shares that scale. By vertex samples, lungs,
+  airway, ribs, sternum and clavicles are inside the skin; a small part of the shoulder blades
+  (63 of 1,508 samples) and spine (6 of 1,562) reaches it, and bones are clipped outside the reveal
+  so it cannot show. **Educational approximation, not medically
   reviewed.** The zone to lobe table above is still a draft.
 - The highlight never shows where a recorded sound arose.
 - Pose is baked, so there is no breathing or other motion.
+- The reveal edge is a dither, which shows as a fine dot pattern when close. At the lateral zones it
+  shows little, because only the edge of the lung lies under them. The arm limit assumes the patient
+  stays centred on x = 0 with no rotation.
 - Audio level at the start view: moving the camera back to about 1.7 m would have made the 3D sound
   quieter, so rolloff `minDistance` went from 1.0 to 1.25 m. That keeps about **-3.3 dB** against
   the 2D clip, the level before this change (calculated). It does change 3D training presentation

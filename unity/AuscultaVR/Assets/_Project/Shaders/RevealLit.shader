@@ -69,7 +69,7 @@ Shader "AuscultaVR/RevealLit"
 
             half4 RevealFragment(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target0
             {
-                RevealClip(input.positionWS, input.positionCS.xy);
+                RevealClip(input.positionWS, input.positionCS.xy, IS_FRONT_VFACE(face, true, false));
                 if (!IS_FRONT_VFACE(face, true, false))
                     return half4(0.025, 0.035, 0.05, 1.0);
 
@@ -111,9 +111,9 @@ Shader "AuscultaVR/RevealLit"
                 return output;
             }
 
-            half RevealDepthFragment(Varyings input) : SV_Target
+            half RevealDepthFragment(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                RevealClip(input.positionWS, input.positionCS.xy);
+                RevealClip(input.positionWS, input.positionCS.xy, IS_FRONT_VFACE(face, true, false));
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -150,7 +150,7 @@ Shader "AuscultaVR/RevealLit"
 
             half4 RevealNormalsFragment(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                RevealClip(input.positionWS, input.positionCS.xy);
+                RevealClip(input.positionWS, input.positionCS.xy, IS_FRONT_VFACE(face, true, false));
                 float3 normalWS = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);
                 return half4(normalWS, 0.0);
             }

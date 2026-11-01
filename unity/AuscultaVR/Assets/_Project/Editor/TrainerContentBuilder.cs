@@ -279,9 +279,9 @@ namespace AuscultaVR.Editor
             anatomyObject.transform.SetParent(content.transform, false);
             var chest = new GameObject("ChestCentre").transform;
             chest.SetParent(anatomyObject.transform, false);
-            chest.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.07f, 0f);
+            chest.localPosition = patientResult.ChestCentre + new Vector3(0f, 0.02f, 0f);
             anatomyObject.AddComponent<AnatomyVisualController>().Configure(trainer, driver, mapping, PatientBuilder.Skeleton(patient),
-                PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, Action(actions, "CycleAnatomy"), caption);
+                PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, patientResult.ChestHalfWidth, Action(actions, "CycleAnatomy"), caption);
             label.gameObject.AddComponent<WaveformView>().Configure(trainer, player, waveImage, waveCursor);
             label.gameObject.AddComponent<ControlGuide>().Configure(trainer, guideText);
             anatomyObject.AddComponent<ZoneMarkerPresenter>().Configure(trainer, driver, patient.GetComponentsInChildren<ZoneTrigger>());
@@ -652,7 +652,7 @@ namespace AuscultaVR.Editor
                 PatientSurfaces = PatientSurfaces(),
                 Gown = GownMaterial(),
                 Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
-                Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
+                Lung = LitMaterial("LungTissue", new Color(0.86f, 0.42f, 0.45f), 0.55f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
                 Marker = MarkerMaterial("ZoneMarker", new Color(0.72f, 0.82f, 0.86f, 0.5f)),
                 Pulse = UnlitMaterial("ContactPulse", new Color(0.70f, 0.88f, 0.92f, 0.7f)),

@@ -36,6 +36,7 @@ namespace AuscultaVR.Anatomy
         static readonly int RevealSoftness = Shader.PropertyToID("_RevealSoftness");
         static readonly int RevealOpacity = Shader.PropertyToID("_RevealOpacity");
         static readonly int RevealBoneFade = Shader.PropertyToID("_RevealBoneFade");
+        static readonly int RevealHalfWidth = Shader.PropertyToID("_RevealHalfWidth");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] TrainerController trainer;
@@ -50,17 +51,21 @@ namespace AuscultaVR.Anatomy
 
         [Header("Reveal")]
         [SerializeField, Min(0.01f)] float radius = 0.17f;
-        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.24f;
-        [SerializeField, Range(0.05f, 1f)] float softness = 0.28f;
-        [Tooltip("How far the skin opens at the centre; below 1 leaves a faint veil.")]
-        [SerializeField, Range(0f, 1f)] float maxOpacity = 0.985f;
-        [Tooltip("How far the ribs thin around the stethoscope, so the lungs show. Off in the anatomy views.")]
-        [SerializeField, Range(0f, 1f)] float boneFade = 0.62f;
+        [SerializeField, Min(0.05f)] float wholeChestRadius = 0.22f;
+        [SerializeField, Range(0.05f, 1f)] float softness = 0.34f;
+        [Tooltip("Half the chest's width; skin beyond it stays whole, so the reveal does not open the arms.")]
+        [SerializeField, Min(0.01f)] float chestHalfWidth = 0.17f;
+        [Tooltip("How far the skin opens at the centre. The dark chest cavity shows behind it.")]
+        [SerializeField, Range(0f, 1f)] float maxOpacity = 1f;
+        [Tooltip("How far the ribs thin around the stethoscope, so the lungs show.")]
+        [SerializeField, Range(0f, 1f)] float boneFade = 0.7f;
+        [Tooltip("How far the ribs thin in the combined view, so they and the lungs both read.")]
+        [SerializeField, Range(0f, 1f)] float combinedBoneFade = 0.5f;
         [Tooltip("Seconds to open or close.")]
         [SerializeField, Min(0.01f)] float fadeSeconds = 0.3f;
         [Tooltip("Seconds for the reveal to catch up with the stethoscope.")]
         [SerializeField, Min(0f)] float followSeconds = 0.06f;
-        [SerializeField] Color highlightTint = new Color(0.46f, 0.62f, 0.78f);
+        [SerializeField] Color highlightTint = new Color(0.38f, 0.62f, 0.86f);
 
         MaterialPropertyBlock block;
         Vector3 revealPosition;
@@ -143,11 +148,12 @@ namespace AuscultaVR.Anatomy
         void Apply()
         {
             bool whole = View != AnatomyView.Body;
+            Shader.SetGlobalFloat(RevealHalfWidth, chestHalfWidth);
             Shader.SetGlobalVector(RevealSphere, new Vector4(revealPosition.x, revealPosition.y, revealPosition.z, whole ? wholeChestRadius : radius));
             Shader.SetGlobalFloat(RevealAmount, amount);
             Shader.SetGlobalFloat(RevealSoftness, softness);
             Shader.SetGlobalFloat(RevealOpacity, maxOpacity);
-            Shader.SetGlobalFloat(RevealBoneFade, whole ? 0f : boneFade);
+            Shader.SetGlobalFloat(RevealBoneFade, View == AnatomyView.Combined ? combinedBoneFade : whole ? 0f : boneFade);
         }
 
         void SetInternalsVisible(bool visible)
@@ -198,8 +204,9 @@ namespace AuscultaVR.Anatomy
         }
 
         internal void Configure(TrainerController trainerController, StethoscopeMouseDriver driver, AnatomyMappingSO anatomy,
-            Renderer[] bones, Renderer[] airway, Structure[] parts, Transform chest, InputActionReference cycle, Text captionText)
+            Renderer[] bones, Renderer[] airway, Structure[] parts, Transform chest, float halfWidth, InputActionReference cycle, Text captionText)
         {
+            chestHalfWidth = halfWidth;
             trainer = trainerController;
             stethoscope = driver;
             mapping = anatomy;
