@@ -132,7 +132,7 @@ recorded sound arose.
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done, reworked 2026-11-01. `AuscultaVR/RevealLit`: dithered clip of the skin facing the viewer only, so its dark inner face stays behind the lungs and the room never shows through. Arms stay whole; bones show only inside the reveal; ribs thin in the combined view |
 | 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement. Clinician hand and coat sleeve added 2026-11-01: shown only while the chest-piece is placed, in free listening and sessions alike. The hand gives no information about the sound |
-| 6 UI | Partial. Responsive panel, control guide, waveform and captions. No icons or redesigned results view |
+| 6 UI | Medical dashboard added 2026-11-01: instructions panel, Lung Anatomy (rendered from the real lobes), Current Sound, Common Lung Sounds and a feature bar. All but instructions and the quiz panel exist only in free listening. The quiz panel and audio-only scene are not restyled. Current Sound shows state and time; it has no playback buttons, because the stethoscope controls playback |
 | 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
 
 **Where anatomy appears:** only in free listening. `AnatomyVisualController` closes everything when
@@ -205,6 +205,8 @@ Automated checks confirm each zone plays its own clips and can be reached from i
   so it cannot show. **Educational approximation, not medically
   reviewed.** The zone to lobe table above is still a draft.
 - The highlight never shows where a recorded sound arose.
+- Common Lung Sounds is disabled: no licensed demonstration clips are installed, and the 55 study clips
+  must not be used, because labelled demos would reveal study answers. Rhonchi is not a study class.
 - Pose is baked, so there is no breathing or other motion.
 - The reveal edge is a dither, which shows as a fine dot pattern when close. At the lateral zones it
   shows little, because only the edge of the lung lies under them. The arm limit assumes the patient

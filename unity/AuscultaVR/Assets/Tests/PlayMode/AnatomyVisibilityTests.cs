@@ -209,6 +209,47 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
+        public IEnumerator DashboardShowsOnlyInFreeListeningAndNeverCoversThePanel()
+        {
+            yield return LoadTrainer();
+            yield return null;
+            var dashboard = Object.FindAnyObjectByType<MedicalDashboard>();
+            Assert.IsTrue(dashboard.IsShowing);
+            var panel = new Vector3[4];
+            var top = new Vector3[4];
+            ((RectTransform)Object.FindAnyObjectByType<QuizPanel>().transform).GetWorldCorners(panel);
+            dashboard.TopPanel.GetWorldCorners(top);
+            Assert.Less(top[1].y, panel[0].y, "the lung panel must sit below the start panel");
+
+            quiz.StartQuiz();
+            yield return null;
+            Assert.IsFalse(dashboard.IsShowing);
+            Assert.IsFalse(dashboard.TopPanel.gameObject.activeInHierarchy, "no anatomy picture during a session");
+            quiz.Close();
+            yield return null;
+            Assert.IsTrue(dashboard.IsShowing);
+        }
+
+        [UnityTest]
+        public IEnumerator CurrentSoundNamesTheLocationAndNeverTheLabel()
+        {
+            yield return LoadTrainer();
+            yield return null;
+            var dashboard = Object.FindAnyObjectByType<MedicalDashboard>();
+            yield return RestOnZone();
+            Assert.AreEqual(zone.Zone.DisplayName, dashboard.Location);
+        }
+
+        [UnityTest]
+        public IEnumerator DemonstrationsStayOffWithoutLicensedClips()
+        {
+            yield return LoadTrainer();
+            var dashboard = Object.FindAnyObjectByType<MedicalDashboard>();
+            Assert.AreEqual(4, dashboard.DemonstrationCount);
+            Assert.IsFalse(dashboard.AnyDemonstrationEnabled);
+        }
+
+        [UnityTest]
         public IEnumerator PanelStaysInsideTheWindow()
         {
             yield return LoadTrainer();
@@ -245,6 +286,7 @@ namespace AuscultaVR.Tests
             yield return null;
             Assert.IsNull(Object.FindAnyObjectByType<AnatomyVisualController>(FindObjectsInactive.Include));
             Assert.IsNull(Object.FindAnyObjectByType<WaveformView>(FindObjectsInactive.Include));
+            Assert.IsNull(Object.FindAnyObjectByType<MedicalDashboard>(FindObjectsInactive.Include));
             Assert.IsNull(GameObject.Find("Patient"));
             Assert.AreEqual(0f, GlobalReveal, "nothing may stay open from the 3D scene");
         }

@@ -58,7 +58,7 @@ namespace AuscultaVR.Editor
         static readonly Color TrousersTint = new Color(0.42f, 0.47f, 0.58f);
         const string PatientTextures = "Assets/_Project/Art/ThirdParty/MakeHuman/Textures/";
 
-        static readonly Color UiPanel = new Color(0.07f, 0.11f, 0.17f, 0.94f);
+        internal static readonly Color UiPanel = new Color(0.07f, 0.11f, 0.17f, 0.94f);
         static readonly Color UiButton = new Color(0.16f, 0.23f, 0.31f);
         static readonly Color UiButtonHover = new Color(0.22f, 0.31f, 0.41f);
         static readonly Color UiAccent = new Color(0.25f, 0.72f, 0.82f);
@@ -314,11 +314,13 @@ namespace AuscultaVR.Editor
                 PatientBuilder.Respiratory(patient), PatientBuilder.Structures(patient), chest, patientResult.ChestHalfWidth, Action(actions, "CycleAnatomy"), caption);
             label.gameObject.AddComponent<WaveformView>().Configure(trainer, player, waveImage, waveCursor);
             label.gameObject.AddComponent<ControlGuide>().Configure(trainer, guideText);
+            DashboardBuilder.Build(label.transform, guideText.transform.parent.parent, trainer, player, mapping, patient, waveImage);
             anatomyObject.AddComponent<ZoneMarkerPresenter>().Configure(trainer, driver, patient.GetComponentsInChildren<ZoneTrigger>());
         }
 
         const float PanelWidth = 286f;
         const float PanelMargin = 14f;
+        const float GuideWidth = 172f;
 
         static ContactLabel BuildHud(Transform parent, out QuizPanel panel, SessionConfig session, SceneCatalogSO catalog,
             out Text caption, out RawImage waveImage, out RectTransform waveCursor, out Text guide, Camera camera)
@@ -333,17 +335,14 @@ namespace AuscultaVR.Editor
             view.offsetMin = Vector2.zero;
             view.offsetMax = new Vector2(-(PanelWidth + PanelMargin * 2f), 0f);
 
-            var contact = HudText("ContactText", view, new Vector2(0f, 1f), new Vector2(PanelMargin + 4f, -PanelMargin), 20, FontStyle.Bold);
-            caption = HudText("AnatomyCaption", view, new Vector2(0f, 1f), new Vector2(PanelMargin + 4f, -PanelMargin - 30f), 13, FontStyle.Normal);
+            var contact = HudText("ContactText", view, new Vector2(0f, 1f), new Vector2(GuideWidth + PanelMargin * 2f, -PanelMargin), 20, FontStyle.Bold);
+            caption = HudText("AnatomyCaption", view, new Vector2(0f, 1f), new Vector2(GuideWidth + PanelMargin * 2f, -PanelMargin - 30f), 13, FontStyle.Normal);
             contact.alignment = TextAnchor.MiddleLeft;
             caption.alignment = TextAnchor.MiddleLeft;
 
             var wave = new GameObject("Waveform", typeof(RectTransform), typeof(RawImage));
             wave.transform.SetParent(view, false);
             var waveRect = wave.GetComponent<RectTransform>();
-            waveRect.anchorMin = waveRect.anchorMax = waveRect.pivot = new Vector2(0.5f, 0f);
-            waveRect.anchoredPosition = new Vector2(0f, 52f);
-            waveRect.sizeDelta = new Vector2(460f, 64f);
             waveImage = wave.GetComponent<RawImage>();
             waveImage.raycastTarget = false;
             var cursorObject = new GameObject("Cursor", typeof(RectTransform), typeof(Image));
@@ -353,26 +352,28 @@ namespace AuscultaVR.Editor
             cursorObject.GetComponent<Image>().color = UiAccent;
             cursorObject.GetComponent<Image>().raycastTarget = false;
 
-            var guideBar = new GameObject("ControlGuide", typeof(RectTransform), typeof(Image));
+            var guideBar = new GameObject("ControlGuide", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             guideBar.transform.SetParent(view, false);
             var barRect = guideBar.GetComponent<RectTransform>();
-            barRect.anchorMin = barRect.anchorMax = barRect.pivot = new Vector2(0.5f, 0f);
-            barRect.anchoredPosition = new Vector2(0f, PanelMargin);
-            barRect.sizeDelta = new Vector2(760f, 28f);
+            barRect.anchorMin = barRect.anchorMax = barRect.pivot = new Vector2(0f, 1f);
+            barRect.anchoredPosition = new Vector2(PanelMargin, -PanelMargin);
+            barRect.sizeDelta = new Vector2(GuideWidth, 0f);
+            guideBar.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var guideLayout = guideBar.GetComponent<VerticalLayoutGroup>();
+            guideLayout.padding = new RectOffset(12, 12, 10, 10);
+            guideLayout.spacing = 4f;
+            guideLayout.childControlWidth = guideLayout.childControlHeight = true;
+            guideLayout.childForceExpandHeight = false;
             var barImage = guideBar.GetComponent<Image>();
             barImage.sprite = RoundedSprite();
             barImage.type = Image.Type.Sliced;
-            barImage.color = new Color(UiPanel.r, UiPanel.g, UiPanel.b, 0.72f);
+            barImage.color = UiPanel;
             barImage.raycastTarget = false;
+            PanelText("Title", guideBar.transform, 13, FontStyle.Bold, 18f).text = "Instructions";
             guide = PanelText("Text", guideBar.transform, 12, FontStyle.Normal, 0f);
-            guide.alignment = TextAnchor.MiddleCenter;
             guide.color = new Color(0.84f, 0.88f, 0.91f);
             guide.supportRichText = true;
-            guide.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var guideRect = guide.rectTransform;
-            guideRect.anchorMin = Vector2.zero;
-            guideRect.anchorMax = Vector2.one;
-            guideRect.offsetMin = guideRect.offsetMax = Vector2.zero;
+            guide.lineSpacing = 1.2f;
 
             var label = hud.AddComponent<ContactLabel>();
             label.Configure(contact);
@@ -440,7 +441,7 @@ namespace AuscultaVR.Editor
             return panel;
         }
 
-        static Text PanelText(string textName, Transform parent, int size, FontStyle style, float height)
+        internal static Text PanelText(string textName, Transform parent, int size, FontStyle style, float height)
         {
             var go = new GameObject(textName, typeof(RectTransform), typeof(Text), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
@@ -454,7 +455,7 @@ namespace AuscultaVR.Editor
             return text;
         }
 
-        static Button PanelButton(string buttonName, Transform parent, string caption)
+        internal static Button PanelButton(string buttonName, Transform parent, string caption)
         {
             var go = new GameObject(buttonName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
@@ -958,7 +959,7 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>A small rounded square for 9-slice panels and buttons.</summary>
-        static Sprite RoundedSprite()
+        internal static Sprite RoundedSprite()
         {
             if (!File.Exists(RoundedSpritePath))
             {
