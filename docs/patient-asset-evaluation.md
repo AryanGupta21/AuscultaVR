@@ -57,13 +57,38 @@ gowns returned nothing usable. The gown has to be built for this body.
 
 ## Risks in the recommendation
 
-- Sketchfab previews can flatter a model. Topology, UVs and rig quality are unknown until downloaded.
 - Candidate A's page says he "looks a bit like" a named real person. It's a passing remark, but check
   you are comfortable with that, and that the page's licence still holds.
 - A is an older man, which suits a respiratory patient but changes who the study shows. Check with
   Dr Soumya.
 - A is 121 MB. Textures may need downsizing, and the repository will grow.
 - CC BY requires credit in the application and `third_party/SOURCES.md`.
+
+## Candidate A: inspection of the downloaded file
+
+Inspected on 2026-11-01 from the GLB's own structure and shaded renders of its geometry. Not yet
+imported into Unity, so nothing here shows how it looks under the project's lights.
+
+File: `third_party/originals/sketchfab/realistic_old_russian_guy_animated.glb`, 121,139,052 bytes,
+SHA-256 `8dd8cbdceb3210de2f6074cb5af3eaa8f2d339c36a599d031ae5df2f22cf2b43`. The file names Jungle Jim
+as author and CC-BY-4.0 as licence, matching the page.
+
+| Check | Result |
+|---|---|
+| Geometry | 53,891 triangles across 16 meshes; 167.3 cm tall; centimetres, Z-up, faces −Y, patient's left is +X |
+| Bare torso | Yes. Separate skin meshes for head, body, arms and legs. Pectorals, nipples, sternum line, spine and shoulder blades are modelled; no holes or painted clothing on the chest or back |
+| Body detail | Torso is only 3,892 triangles but shades smoothly. Rib and clavicle relief is soft |
+| Chest size | About 38 cm wide and 31 cm deep at nipple level; a heavy build with a rounded belly |
+| Clothing | Shorts are separate (Trim, Pants, Waistband). No shirt. Waistband alone is 10,048 triangles |
+| Rig | One skin, 102 joints, Character Creator `CC_Base_*` names. Arms held out and down, so it can be posed seated |
+| Face | Separate eyes, lashes, teeth and tongue; 148 blend shapes; one 316-channel animation |
+| Textures | 17 images, 53 MB: 4096 px skin, eyes, nails and lashes; 2048 px clothing; 1024 px mouth |
+| Materials | 16. No skin normal or roughness map. Head, body and arm skin have metallic 0.32, which is wrong for skin and will be set to 0 |
+| Dependencies | No required glTF extensions |
+
+Work this creates: a new seated pose using `CC_Base_*` bones, new skin materials, a new gown fitted
+to this heavier body, and a refit of the anatomy and all seven zone positions. The blend shapes and
+animation are not needed, because the patient is baked to a static mesh.
 
 ## Plan for the gown
 
