@@ -2,7 +2,7 @@
 
 ## 0. Current State and Decisions (overrides the sections below where they conflict)
 
-Updated 2026-10-31.
+Updated 2026-11-01.
 
 | # | Decision |
 |---|---|
@@ -13,7 +13,7 @@ Updated 2026-10-31.
 | D5 | Clips reach Unity only through the Phase 2 ManifestImporter. |
 | D6 | Commit checkpoints on the `visual-transformation` branch after each major milestone. **Do not push**, and do not add a Claude co-author line. |
 | D7 | Official split and diagnosis files are in `data/raw/icbhi_metadata/`. |
-| D8 | The patient is generated in Unity (no external model) and sits upright on the couch edge, not lying down, so the back is reachable. Regenerate with AuscultaVR → Build Trainer Content. |
+| D8 | The patient is a third-party model posed and baked in Unity (`third_party/SOURCES.md`) and sits upright on the couch edge, not lying down, so the back is reachable. Regenerate with AuscultaVR → Build Trainer Content. |
 | D9 | On desktop, "haptics" is a visual pulse plus gamepad rumble when one is connected. A zone keeps its clip until N (new patient). |
 | D10 | Quiz panel is screen-space for now. A quiz play counts when the clip starts, so lifting early still uses it; answers are open at once and listening is not required. |
 | D12 | Visual transformation (2026-10-31): X-ray reveal, lobe highlighting and anatomical labels only in Free Listening and a separate anatomy mode, **off** in Training (3D), tests and audio-only sessions. Waveforms hidden during unanswered questions and tests. Anatomy is an educational approximation until medically reviewed; a highlight is never the proven origin of a recorded sound. Zones keep identity, meaning, audio mapping and log ids; only coordinates may move. |

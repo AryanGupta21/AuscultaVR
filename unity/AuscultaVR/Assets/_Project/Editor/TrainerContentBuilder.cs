@@ -50,7 +50,7 @@ namespace AuscultaVR.Editor
         const string ContentRootName = "TrainerContent";
         const string RoundedSpritePath = "Assets/_Project/Art/UI/Rounded.png";
         const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
-        const string Rocketbox = "Assets/_Project/Art/ThirdParty/Rocketbox/Textures/m002_";
+        const string PatientTextures = "Assets/_Project/Art/ThirdParty/Sketchfab/Textures/";
 
         static readonly Color UiPanel = new Color(0.07f, 0.11f, 0.17f, 0.94f);
         static readonly Color UiButton = new Color(0.16f, 0.23f, 0.31f);
@@ -635,9 +635,7 @@ namespace AuscultaVR.Editor
         {
             var m = new Materials
             {
-                SkinBody = RevealMaterial("SkinBody", Rocketbox + "body_color.png", Rocketbox + "body_normal.png"),
-                SkinHead = RevealMaterial("SkinHead", Rocketbox + "head_color.png", Rocketbox + "head_normal.png"),
-                Hair = CutoutMaterial("Hair", Rocketbox + "opacity_color.png"),
+                PatientSurfaces = PatientSurfaces(),
                 Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
                 Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
@@ -663,32 +661,57 @@ namespace AuscultaVR.Editor
             return m;
         }
 
-        /// <summary>Uses the painted gown textures, once GownPainter has written them.</summary>
-        internal static void ApplyGown(Material body)
+        /// <summary>Skin takes the reveal shader. The eyes, mouth and lashes stay out of the reveal's reach.</summary>
+        static Dictionary<string, Material> PatientSurfaces()
         {
-            body.SetTexture("_BaseMap", Texture(GownPainter.ColorPath));
-            body.SetTexture("_BumpMap", Texture(GownPainter.NormalPath, true));
-            EditorUtility.SetDirty(body);
+            var shorts = RevealMaterial("PatientShorts", PatientTextures + "Pants_color.jpg");
+            return new Dictionary<string, Material>
+            {
+                ["Std_Skin_Body"] = RevealMaterial("SkinBody", PatientTextures + "Std_Skin_Body_color.png", 4096),
+                ["Std_Skin_Head"] = RevealMaterial("SkinHead", PatientTextures + "Std_Skin_Head_color.png", 4096),
+                ["Std_Skin_Arm"] = RevealMaterial("SkinArm", PatientTextures + "Std_Skin_Arm_color.png"),
+                ["Std_Skin_Leg"] = RevealMaterial("SkinLeg", PatientTextures + "Std_Skin_Leg_color.png"),
+                ["Pants"] = shorts,
+                ["Trim"] = shorts,
+                ["Waistband"] = shorts,
+                ["Std_Nails"] = RevealMaterial("Nails", PatientTextures + "Std_Nails_color.png"),
+                ["Eye_Left"] = PatientLit("EyeLeft", "Eye_Left_color.png", 0.6f),
+                ["Eye_Right"] = PatientLit("EyeRight", "Eye_Right_color.png", 0.6f),
+                ["Std_Upper_Teeth"] = PatientLit("TeethUpper", "Std_Upper_Teeth_color.jpg", 0.5f),
+                ["Std_Lower_Teeth"] = PatientLit("TeethLower", "Std_Lower_Teeth_color.jpg", 0.5f),
+                ["Std_Tongue"] = PatientLit("Tongue", "Std_Tongue_color.jpg", 0.4f),
+                ["Std_Eyelash"] = CutoutMaterial("Eyelash", PatientTextures + "Std_Eyelash_color.png"),
+            };
         }
 
-        static Texture2D Texture(string path, bool normal = false)
+        static Material PatientLit(string materialName, string texture, float smoothness)
+        {
+            var material = LitMaterial(materialName, Color.white, smoothness);
+            material.SetTexture("_BaseMap", Texture(PatientTextures + texture));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Texture2D Texture(string path, bool normal = false, int maxSize = 2048)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (normal && importer.textureType != TextureImporterType.NormalMap)
+            if ((normal && importer.textureType != TextureImporterType.NormalMap) || importer.maxTextureSize != maxSize)
             {
-                importer.textureType = TextureImporterType.NormalMap;
+                if (normal) importer.textureType = TextureImporterType.NormalMap;
+                importer.maxTextureSize = maxSize;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        static Material RevealMaterial(string materialName, string colorPath, string normalPath)
+        static Material RevealMaterial(string materialName, string colorPath, int maxSize = 2048)
         {
             var material = GetOrCreateMaterial(materialName, "AuscultaVR/RevealLit");
-            material.SetTexture("_BaseMap", Texture(colorPath));
-            material.SetTexture("_BumpMap", Texture(normalPath, true));
+            material.SetTexture("_BaseMap", Texture(colorPath, false, maxSize));
+            material.SetTexture("_BumpMap", null);
+            material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", 0.26f);
-            material.EnableKeyword("_NORMALMAP");
+            material.DisableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(material);
             return material;
         }

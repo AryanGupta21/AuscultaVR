@@ -9,7 +9,7 @@ using UnityEngine;
 namespace AuscultaVR.Editor
 {
     /// <summary>
-    /// Builds the patient prefab: the Rocketbox avatar posed seated and baked to a static mesh, with
+    /// Builds the patient prefab: the Sketchfab body posed seated and baked to a static mesh, with
     /// rib cage and lungs fitted inside the chest. The anatomy comes from other bodies and is scaled
     /// to fit, so it is an educational approximation. Zones are found by raycasting the baked skin.
     /// Patient space: metres, floor at y = 0, facing +Z, patient's left is -X.
@@ -17,20 +17,24 @@ namespace AuscultaVR.Editor
     static class PatientBuilder
     {
         const string ThirdParty = "Assets/_Project/Art/ThirdParty";
-        const string AvatarPath = ThirdParty + "/Rocketbox/Male_Adult_01.fbx";
+        const string AvatarPath = ThirdParty + "/Sketchfab/PatientBody.glb";
         const string LungPath = ThirdParty + "/HRA/VH_M_Lung.glb";
         const string BonesPath = ThirdParty + "/BodyParts3D/";
-        const string BodyColorSource = ThirdParty + "/Rocketbox/Textures/m002_body_color.png";
-        const string BodyNormalSource = ThirdParty + "/Rocketbox/Textures/m002_body_normal.png";
 
         public const float SeatHeight = 0.5f;
         const float PelvisAboveSeat = 0.09f;
         const float PelvisZ = -0.06f;
         const float CushionSink = 0.006f;
+        // Below the arm, on the ribs: higher up a sideways ray stops at the upper arm.
+        const float LateralBelowTop = 0.28f;
+        // The rig's clavicle bone runs this far below the collarbone seen on the skin.
+        const float ClavicleBoneBelowSkin = 0.04f;
         // The rib cage fills this share of the chest measured at the skin.
         const float RibFitToSkin = 0.88f;
         const float LungFitToRibs = 0.88f;
         const float ApexBelowRibTop = 0.015f;
+        // Moved back so the forward-leaning top of the trachea stays inside this patient's neck.
+        const float AirwayBack = 0.022f;
 
         static readonly string[] BoneMeshes = { "RibCage", "Sternum", "Clavicles", "Scapulae", "ThoracicSpine" };
 
@@ -63,13 +67,13 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var baked = BakeSeatedBody(out float clavicleY);
+            var baked = BakeSeatedBody(materials.PatientSurfaces, out var surfaces, out float clavicleY);
             var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
             body.AddComponent<MeshFilter>().sharedMesh = bodyMesh;
             var bodyRenderer = body.AddComponent<MeshRenderer>();
-            bodyRenderer.sharedMaterials = new[] { materials.SkinBody, materials.SkinHead, materials.Hair };
+            bodyRenderer.sharedMaterials = surfaces;
             var collider = body.AddComponent<MeshCollider>();
             collider.sharedMesh = bodyMesh;
             Physics.SyncTransforms();
@@ -96,7 +100,6 @@ namespace AuscultaVR.Editor
             var chestCentre = new Vector3(frame.CentreX, ribsWorld.center.y, frame.CentreZ);
             var zonesRoot = new GameObject("Zones").transform;
             zonesRoot.SetParent(root.transform, false);
-            var hits = new Dictionary<string, Vector3>();
             foreach (var spot in Spots(frame))
             {
                 if (!library.TryGetZone(spot.PositionId, out var zone))
@@ -104,18 +107,17 @@ namespace AuscultaVR.Editor
                     problems.Add($"Clip library has no zone '{spot.PositionId}'.");
                     continue;
                 }
-                if (!FindSurface(spot, collider, out var hit))
+                if (!collider.Raycast(new Ray(spot.RayOrigin, spot.RayDirection), out var hit, 2f))
                 {
                     problems.Add($"Zone '{spot.PositionId}': ray missed the body.");
                     continue;
                 }
-                hits[spot.PositionId] = hit.point;
+                if (Mathf.Abs(hit.point.x - frame.CentreX) > frame.Width * 0.5f + 0.03f)
+                {
+                    problems.Add($"Zone '{spot.PositionId}': landed outside the chest, probably on an arm.");
+                    continue;
+                }
                 BuildZone(spot, zone, hit, zonesRoot, collider, materials.Marker, zoneLayer);
-            }
-            if (problems.Count == 0)
-            {
-                GownPainter.Paint(bodyMesh, Openings(hits), frame.CentreZ, BodyColorSource, BodyNormalSource);
-                TrainerContentBuilder.ApplyGown(materials.SkinBody);
             }
 
             var result = new Result { ChestCentre = chestCentre };
@@ -123,38 +125,6 @@ namespace AuscultaVR.Editor
                 result.Prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/_Project/Prefabs/Patient.prefab");
             Object.DestroyImmediate(root);
             return result;
-        }
-
-        /// <summary>The trachea point climbs the neck until it clears the gown's collar and sits on skin.</summary>
-        static bool FindSurface(ZoneSpot spot, MeshCollider body, out RaycastHit hit)
-        {
-            var origin = spot.RayOrigin;
-            for (int step = 0; step < 24; step++)
-            {
-                if (!body.Raycast(new Ray(origin, spot.RayDirection), out hit, 2f)) return false;
-                // Only the body sub-mesh wears the gown; the neck belongs to the head's texture.
-                bool bodySurface = hit.triangleIndex < body.sharedMesh.GetIndexCount(0) / 3;
-                if (spot.PositionId != "trachea" || !bodySurface || !GownPainter.IsTorso(hit.textureCoord.x, hit.textureCoord.y)) return true;
-                origin.y += 0.005f;
-            }
-            hit = default;
-            return false;
-        }
-
-        /// <summary>Gown openings that leave each listening point on skin, kept as small as that allows.</summary>
-        static List<GownPainter.Opening> Openings(Dictionary<string, Vector3> z)
-        {
-            var front = z["anterior-right"];
-            var back = z["posterior-right"];
-            var left = z["lateral-left"];
-            var right = z["lateral-right"];
-            return new List<GownPainter.Opening>
-            {
-                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Front, Centre = new Vector2(0f, front.y - 0.115f), Slope = 1.1f },
-                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Back, Centre = new Vector2(0f, back.y + 0.06f), HalfSize = new Vector2(0.155f, 0.155f) },
-                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Left, Centre = new Vector2(left.z, left.y), HalfSize = new Vector2(0.07f, 0.085f) },
-                new GownPainter.Opening { Side = GownPainter.Opening.Facing.Right, Centre = new Vector2(right.z, right.y), HalfSize = new Vector2(0.07f, 0.085f) },
-            };
         }
 
         /// <summary>The renderers of each anatomical structure, by the ids used in AnatomyMappingSO.</summary>
@@ -179,13 +149,13 @@ namespace AuscultaVR.Editor
             float x = f.Width * 0.27f;
             float back = f.CentreZ - 0.6f, front = f.CentreZ + 0.6f;
             float lateralZ = f.CentreZ - f.Depth * 0.12f;
-            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY + 0.045f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.75f };
+            yield return new ZoneSpot { PositionId = "trachea", RayOrigin = new Vector3(f.CentreX, f.TopY - 0.03f, front), RayDirection = Vector3.back, Radius = 0.03f, MarkerScale = 0.75f };
             yield return new ZoneSpot { PositionId = "anterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "anterior-right", RayOrigin = new Vector3(f.CentreX + x, f.TopY - 0.10f, front), RayDirection = Vector3.back, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "posterior-left", RayOrigin = new Vector3(f.CentreX - x, f.TopY - 0.14f, back), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f };
             yield return new ZoneSpot { PositionId = "posterior-right", RayOrigin = new Vector3(f.CentreX + x, f.TopY - 0.14f, back), RayDirection = Vector3.forward, Radius = 0.06f, MarkerScale = 1f };
-            yield return new ZoneSpot { PositionId = "lateral-left", RayOrigin = new Vector3(-0.6f, f.TopY - 0.24f, lateralZ), RayDirection = Vector3.right, Radius = 0.05f, MarkerScale = 0.9f };
-            yield return new ZoneSpot { PositionId = "lateral-right", RayOrigin = new Vector3(0.6f, f.TopY - 0.24f, lateralZ), RayDirection = Vector3.left, Radius = 0.05f, MarkerScale = 0.9f };
+            yield return new ZoneSpot { PositionId = "lateral-left", RayOrigin = new Vector3(-0.6f, f.TopY - LateralBelowTop, lateralZ), RayDirection = Vector3.right, Radius = 0.05f, MarkerScale = 0.9f };
+            yield return new ZoneSpot { PositionId = "lateral-right", RayOrigin = new Vector3(0.6f, f.TopY - LateralBelowTop, lateralZ), RayDirection = Vector3.left, Radius = 0.05f, MarkerScale = 0.9f };
         }
 
         static void BuildZone(ZoneSpot spot, AuscultationZoneSO zone, RaycastHit hit, Transform parent,
@@ -281,7 +251,7 @@ namespace AuscultaVR.Editor
             // Uniform, so the lungs keep their shape: the rib cage reaches lower than the lungs do.
             float scale = Mathf.Min(ribs.size.x * LungFitToRibs / lobeBounds.size.x, ribs.size.z * LungFitToRibs / lobeBounds.size.z);
             system.localScale = Vector3.one * scale;
-            var centre = new Vector3(ribs.center.x, ribs.max.y - ApexBelowRibTop - lobeBounds.extents.y * scale, ribs.center.z);
+            var centre = new Vector3(ribs.center.x, ribs.max.y - ApexBelowRibTop - lobeBounds.extents.y * scale, ribs.center.z - AirwayBack);
             system.localPosition = centre - lobeBounds.center * scale;
             return system;
         }
@@ -316,7 +286,7 @@ namespace AuscultaVR.Editor
             float front = Hit(body, new Vector3(0f, y, 1f), Vector3.back).z;
             float back = Hit(body, new Vector3(0f, y, -1f), Vector3.forward).z;
             float centreZ = (front + back) * 0.5f;
-            float side = Mathf.Abs(Hit(body, new Vector3(0.21f, y, centreZ), Vector3.left, true).x);
+            float side = Mathf.Abs(Hit(body, new Vector3(0.24f, y, centreZ), Vector3.left, true).x);
             return new ChestFrame
             {
                 TopY = clavicleY,
@@ -332,7 +302,7 @@ namespace AuscultaVR.Editor
         {
             if (fromCentre)
             {
-                var start = new Vector3(0.21f, origin.y, origin.z);
+                var start = new Vector3(0.24f, origin.y, origin.z);
                 if (body.Raycast(new Ray(start, Vector3.left), out var side, 0.2f)) return side.point;
                 return new Vector3(0.17f, origin.y, origin.z);
             }
@@ -340,58 +310,55 @@ namespace AuscultaVR.Editor
             return origin;
         }
 
-        /// <summary>Poses the avatar by aiming bones at target directions, then bakes it.</summary>
-        static Mesh BakeSeatedBody(out float clavicleY)
+        /// <summary>Poses the body by aiming bones at target directions, then bakes every surface into one mesh.</summary>
+        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, out Material[] slots, out float clavicleY)
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarPath);
             var model = Object.Instantiate(source);
-            var map = model.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
-            Transform B(string n) => map["Bip01 " + n];
+            // The imported root carries a 1.18 scale; at 1 the body is its modelled 1.67 m.
+            model.transform.localScale = Vector3.one;
+            // Bone names end in a running number, as in CC_Base_L_Thigh_04.
+            var map = model.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("CC_Base_"))
+                .GroupBy(t => t.name.Substring(0, t.name.LastIndexOf('_'))).ToDictionary(g => g.Key, g => g.First());
+            Transform B(string n) => map["CC_Base_" + n];
 
-            var pelvis = map["Bip01"];
-            pelvis.position = new Vector3(0f, SeatHeight + PelvisAboveSeat, PelvisZ);
+            B("Hip").position = new Vector3(0f, SeatHeight + PelvisAboveSeat, PelvisZ);
 
             foreach (var side in new[] { ("L", -1f), ("R", 1f) })
             {
                 string s = side.Item1;
                 float x = side.Item2;
-                var footRotation = B(s + " Foot").rotation;
-                Aim(B(s + " Thigh"), B(s + " Calf"), new Vector3(0.10f * x, -0.03f, 1f));
-                Aim(B(s + " Calf"), B(s + " Foot"), new Vector3(0.02f * x, -1f, -0.08f));
-                B(s + " Foot").rotation = footRotation;
+                var footRotation = B(s + "_Foot").rotation;
+                Aim(B(s + "_Thigh"), B(s + "_Calf"), new Vector3(0.10f * x, -0.03f, 1f));
+                Aim(B(s + "_Calf"), B(s + "_Foot"), new Vector3(0.02f * x, -1f, -0.08f));
+                B(s + "_Foot").rotation = footRotation;
 
-                Aim(B(s + " UpperArm"), B(s + " Forearm"), new Vector3(0.20f * x, -0.80f, 0.42f));
-                Aim(B(s + " Forearm"), B(s + " Hand"), new Vector3(-0.22f * x, -0.34f, 0.92f));
-                var hand = B(s + " Hand");
-                var finger = hand.GetComponentsInChildren<Transform>().First(t => t.name.Contains("Finger2"));
-                Aim(hand, finger, new Vector3(-0.1f * x, -0.5f, 1f));
+                Aim(B(s + "_Upperarm"), B(s + "_Forearm"), new Vector3(0.24f * x, -0.88f, 0.26f));
+                Aim(B(s + "_Forearm"), B(s + "_Hand"), new Vector3(-0.16f * x, -0.44f, 0.88f));
+                Aim(B(s + "_Hand"), B(s + "_Mid1"), new Vector3(-0.1f * x, -0.30f, 1f));
             }
 
-            clavicleY = (B("L Clavicle").position.y + B("R Clavicle").position.y) * 0.5f;
+            clavicleY = (B("L_Clavicle").position.y + B("R_Clavicle").position.y) * 0.5f + ClavicleBoneBelowSkin;
 
-            var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
-            var mesh = new Mesh { name = "PatientBody" };
-            skin.BakeMesh(mesh, true);
-
-            // BakeMesh is in the renderer's space; move it to patient space.
-            var vertices = mesh.vertices;
-            var normals = mesh.normals;
-            var tangents = mesh.tangents;
-            var transform = skin.transform.localToWorldMatrix;
-            for (int i = 0; i < vertices.Length; i++)
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new Dictionary<Material, List<int>>();
+            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                vertices[i] = transform.MultiplyPoint3x4(vertices[i]);
-                normals[i] = transform.MultiplyVector(normals[i]).normalized;
-                if (tangents.Length > i)
-                {
-                    var t = transform.MultiplyVector(tangents[i]).normalized;
-                    tangents[i] = new Vector4(t.x, t.y, t.z, tangents[i].w);
-                }
+                if (!surfaces.TryGetValue(skin.sharedMaterial.name, out var surface)) continue;
+                var part = new Mesh();
+                skin.BakeMesh(part, false);
+                // Baked without the renderer's scale, so only its position and rotation are applied.
+                var transform = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one);
+                int first = vertices.Count;
+                vertices.AddRange(part.vertices.Select(v => transform.MultiplyPoint3x4(v)));
+                normals.AddRange(part.normals.Select(n => transform.MultiplyVector(n).normalized));
+                uvs.AddRange(part.uv);
+                if (!triangles.TryGetValue(surface, out var list)) triangles[surface] = list = new List<int>();
+                list.AddRange(part.triangles.Select(i => first + i));
+                Object.DestroyImmediate(part);
             }
-            mesh.vertices = vertices;
-            mesh.normals = normals;
-            if (tangents.Length > 0) mesh.tangents = tangents;
-            mesh.RecalculateBounds();
             Object.DestroyImmediate(model);
 
             // Settle the lowest seat point just into the cushion, so he neither floats nor sinks.
@@ -399,12 +366,18 @@ namespace AuscultaVR.Editor
             foreach (var v in vertices)
                 if (Mathf.Abs(v.x) < 0.22f && v.z < 0.15f && v.y < 0.8f)
                     lowest = Mathf.Min(lowest, v.y);
-            float settle = SeatHeight - CushionSink - lowest;
-            for (int i = 0; i < vertices.Length; i++)
-                vertices[i].y += settle;
-            mesh.vertices = vertices;
+            var settle = Vector3.up * (SeatHeight - CushionSink - lowest);
+            clavicleY += settle.y;
+
+            var mesh = new Mesh { name = "PatientBody", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices.Select(v => v + settle).ToList());
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            slots = triangles.Keys.ToArray();
+            mesh.subMeshCount = slots.Length;
+            for (int i = 0; i < slots.Length; i++)
+                mesh.SetTriangles(triangles[slots[i]], i);
             mesh.RecalculateBounds();
-            clavicleY += settle;
             return mesh;
         }
 

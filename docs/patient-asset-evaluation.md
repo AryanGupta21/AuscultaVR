@@ -66,6 +66,8 @@ gowns returned nothing usable. The gown has to be built for this body.
 
 ## Candidate A: inspection of the downloaded file
 
+Outcome: adopted on 2026-11-01. The inspection below was done before import. In Unity the imported root carries a 1.18 scale, which the build sets back to 1 for the true 1.67 m height.
+
 Inspected on 2026-11-01 from the GLB's own structure and shaded renders of its geometry. Not yet
 imported into Unity, so nothing here shows how it looks under the project's lights.
 

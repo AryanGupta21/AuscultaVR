@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,9 +9,11 @@ namespace AuscultaVR.Editor
     /// <summary>Materials shared by the patient and room.</summary>
     sealed class Materials
     {
-        public Material SkinBody, SkinHead, Hair, Bone, Lung, Airway, Marker, Pulse, ContactShadow;
+        public Material Bone, Lung, Airway, Marker, Pulse, ContactShadow;
         public Material Upholstery, Paper, Metal, Rubber, Plastic, Floor, Wall, Ceiling, Cabinet, Screen, LampGlow;
         public Material Panel, Skirting, Warning, Glass;
+        /// <summary>Patient materials by the name each surface has in the model file.</summary>
+        public Dictionary<string, Material> PatientSurfaces;
     }
 
     /// <summary>

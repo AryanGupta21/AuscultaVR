@@ -128,7 +128,7 @@ recorded sound arose.
 
 | Milestone | State |
 |---|---|
-| 2 Patient, room | Done. Rocketbox `Male_Adult_01` posed seated, baked static. Room is procedural with CC0 surfaces |
+| 2 Patient, room | Patient replaced on 2026-11-01 with "Realistic Old Russian Guy" (`docs/patient-asset-evaluation.md`), posed seated and baked static. **No gown yet**: chest bare, shorts on. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
 | 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
@@ -146,7 +146,24 @@ training conditions stay identical.
 
 Meaning, ids, audio mapping and log values are unchanged. Patient space, metres.
 
-| Zone | Before transformation | First patient | Now |
+Current positions, on the patient adopted on 2026-11-01:
+
+| Zone | Position |
+|---|---|
+| `trachea` | (0.000, 1.101, 0.013) |
+| `anterior-left` | (-0.095, 1.031, 0.078) |
+| `anterior-right` | (0.095, 1.031, 0.078) |
+| `posterior-left` | (-0.095, 0.991, -0.189) |
+| `posterior-right` | (0.095, 0.991, -0.189) |
+| `lateral-left` | (-0.175, 0.851, -0.071) |
+| `lateral-right` | (0.175, 0.851, -0.071) |
+
+All seven sit on bare skin. The build fails if a zone lands outside the chest, for example on an arm.
+The lateral points sit lower than before because the arms hang closer to the body at the old height.
+
+Earlier positions, for the record:
+
+| Zone | Before transformation | First patient | Rocketbox patient, last |
 |---|---|---|---|
 | `trachea` | (0.000, 1.125, front of neck) | (0.000, 1.199, -0.001) | (0.000, 1.221, -0.001) |
 | `anterior-left` | (-0.090, 0.960, front) | (-0.093, 1.054, 0.063) | (-0.093, 1.076, 0.063) |
@@ -156,23 +173,21 @@ Meaning, ids, audio mapping and log values are unchanged. Patient space, metres.
 | `lateral-left` | (-side, 0.860, -0.030) | (-0.173, 0.914, -0.086) | (-0.173, 0.936, -0.086) |
 | `lateral-right` | (side, 0.860, -0.030) | (0.160, 0.914, -0.086) | (0.160, 0.936, -0.086) |
 
-All seven sit on skin: the neck, or an opening painted into the gown. The latest change is the patient
-settling onto the cushion, which moved everything by the same 2.2 cm.
-
 Automated checks confirm each zone plays its own clips and can be reached from its preset view.
 **Each zone still needs checking by a person.**
 
 ### Limits
 
-- The patient has 7,436 triangles. It looks realistic at normal distance, not in close-up.
-- The gown is painted on the avatar's one surface (`GownPainter`), so its silhouette is still that of
-  the polo shirt: collar, short sleeves and a fitted body, not loose fabric. Openings at the chest,
-  back and sides show skin borrowed from the avatar's thigh, which has less anatomical detail.
-- The face, hair and hands keep their original low-detail geometry; only materials were improved.
+- The patient has about 52,000 triangles, and the torso only 3,892. There is no skin normal or
+  roughness map, so rib and collarbone relief is soft in close-up.
+- The patient has no gown yet. The real gown mesh is the next milestone.
+- The patient's feet hang about 12 cm above the floor from the 50 cm couch.
 - The tubing is a rigid mesh, so it can clip into the hand or thigh.
 - The monitor is deliberately off, so that no vital signs are invented.
 - Lungs, ribs and patient come from different bodies. The rib cage is scaled to the chest; the lungs
-  are scaled uniformly and sit at the top of the ribs. **Educational approximation, not medically
+  are scaled uniformly and sit at the top of the ribs. The airway and lungs are moved 2.2 cm back so
+  the trachea stays inside the neck, and the skeleton's top is set 4 cm above the rig's clavicle bone
+  to match the collarbone on the skin. All 12 parts were measured inside the skin. **Educational approximation, not medically
   reviewed.** The zone to lobe table above is still a draft.
 - The highlight never shows where a recorded sound arose.
 - Pose is baked, so there is no breathing or other motion.
