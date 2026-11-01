@@ -158,3 +158,31 @@ measured skin relief.
 
 **Recommendation:** usable if a bald, heavy, older patient is acceptable; it will not reach the look
 of the reference image. Pose and shading are close to what this asset can give.
+
+## Premium simulator brief: slim MakeHuman evaluation (2026-11-01)
+
+Chosen by the user after Candidate A's review. Built by **AuscultaVR → Build Slim Patient Evaluation
+Scene** into `Assets/_Project/Scenes/Evaluation/SlimPatientEvaluation.unity`, with the same relaxed
+pose code, room, lights and volume. The production patient is unchanged. Pictures:
+`docs/screenshots/evaluation/slim-*.png`, reviewed as Editor camera captures.
+
+Settings: male, age 0.6, muscle 0.42, weight 0.38, proportions 0.62, height 0.55; race 45 % Asian,
+45 % Caucasian, 10 % African; `game_engine` rig; 1.74 m; 37,326 triangles; 2K skin.
+
+| Check | Result | Finding |
+|---|---|---|
+| Build | PASS | Slim, ordinary adult proportions; ribs and chest landmarks far less hidden |
+| Seated pose | PASS | Same relaxed pose works through a name map; forearm has no twist bones |
+| Hair | PASS | Real hair mesh; alpha-cut edge at the hairline |
+| Face | PARTIAL | Plausible and generic at working distance, plain up close. Eyes read slightly red |
+| Skin | PARTIAL | Pale and even; 2K against Candidate A's 4K, with estimated detail normals |
+| Chest and back | PASS | Clean, with nipples, clavicle and spine shading |
+| Couch contact | PASS | Rests on the cushion; feet hang |
+| Licence | PASS | CC0 listed for all 94 pack assets |
+| Five camera presets, zones, anatomy fit | NOT VERIFIED | Fixed test views only |
+
+**Recommendation:** adopt this body over Candidate A. It meets the build and hair requirements, and
+the remaining faults are in materials rather than the model.
+
+Fault found on the way: re-saving a changed mesh with `CopySerialized` left stale GPU data, drawing
+missing or scrambled surfaces. `SaveMesh` now reloads the mesh from disk.

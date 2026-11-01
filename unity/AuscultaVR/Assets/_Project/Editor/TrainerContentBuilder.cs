@@ -628,7 +628,11 @@ namespace AuscultaVR.Editor
             EditorUtility.CopySerialized(mesh, existing);
             EditorUtility.SetDirty(existing);
             Object.DestroyImmediate(mesh);
-            return existing;
+            // CopySerialized leaves the old buffers on the GPU, so a changed mesh draws scrambled
+            // until it is reloaded from disk.
+            AssetDatabase.SaveAssetIfDirty(existing);
+            Resources.UnloadAsset(existing);
+            return AssetDatabase.LoadAssetAtPath<Mesh>(path);
         }
 
         internal static Materials CreateMaterials()
@@ -716,7 +720,7 @@ namespace AuscultaVR.Editor
             return material;
         }
 
-        static Material CutoutMaterial(string materialName, string path)
+        internal static Material CutoutMaterial(string materialName, string path)
         {
             var material = GetOrCreateMaterial(materialName, LitShader);
             material.SetTexture("_BaseMap", Texture(path));
@@ -916,7 +920,7 @@ namespace AuscultaVR.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(RoundedSpritePath);
         }
 
-        static Material LitMaterial(string materialName, Color color, float smoothness, float metallic = 0f)
+        internal static Material LitMaterial(string materialName, Color color, float smoothness, float metallic = 0f)
         {
             var material = GetOrCreateMaterial(materialName, LitShader);
             material.SetColor("_BaseColor", color);

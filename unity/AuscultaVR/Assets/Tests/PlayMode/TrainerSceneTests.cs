@@ -42,10 +42,11 @@ namespace AuscultaVR.Tests
             savedEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            // A real mouse moved during a run would otherwise take over the pointer action.
-            realPointers = InputSystem.devices.OfType<Pointer>().Where(p => p.enabled).ToList();
+            // Real pointers are removed, not disabled: a Vector2 action follows the largest value among
+            // its bound devices, and a disabled mouse keeps its last position and can outvote the test's.
+            realPointers = InputSystem.devices.OfType<Pointer>().ToList();
             foreach (var pointer in realPointers)
-                InputSystem.DisableDevice(pointer);
+                InputSystem.RemoveDevice(pointer);
             testMouse = InputSystem.AddDevice<Mouse>("TestMouse");
             testMouse.MakeCurrent();
         }
@@ -54,11 +55,9 @@ namespace AuscultaVR.Tests
         public void TearDown()
         {
             Application.runInBackground = savedRunInBackground;
-            foreach (var asset in Resources.FindObjectsOfTypeAll<InputActionAsset>())
-                asset.devices = null;
             InputSystem.RemoveDevice(testMouse);
             foreach (var pointer in realPointers)
-                InputSystem.EnableDevice(pointer);
+                InputSystem.AddDevice(pointer);
             InputSystem.settings.backgroundBehavior = savedBackground;
             InputSystem.settings.editorInputBehaviorInPlayMode = savedEditorInput;
         }
@@ -79,11 +78,6 @@ namespace AuscultaVR.Tests
             zones = Object.FindObjectsByType<ZoneTrigger>(FindObjectsInactive.Exclude);
             controller = Object.FindAnyObjectByType<TrainerController>();
             driver = Object.FindAnyObjectByType<StethoscopeMouseDriver>();
-            // A Vector2 action follows the largest value among its bound devices, so a real mouse,
-            // even disabled, can outvote the test's when its last position was larger.
-            var testDevices = InputSystem.devices.Where(d => !realPointers.Contains(d)).ToArray();
-            foreach (var asset in Resources.FindObjectsOfTypeAll<InputActionAsset>())
-                asset.devices = testDevices;
             player = Object.FindAnyObjectByType<ZoneAudioPlayer>();
             view = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
 #if UNITY_EDITOR
@@ -228,6 +222,19 @@ namespace AuscultaVR.Tests
             yield return PlaceOnAnteriorRight();
         }
 
+        // Says which input the driver was reading, because a failure here has depended on the real mouse.
+        string DriverInputState(Vector3 screen)
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            object Field(string name) => typeof(StethoscopeMouseDriver).GetField(name, flags)?.GetValue(driver);
+            var place = (Field("place") as InputActionReference)?.action;
+            var point = (Field("point") as InputActionReference)?.action;
+            bool body = Physics.Raycast(view.ScreenPointToRay(screen), 5f, LayerMask.GetMask("PatientBody"));
+            string devices = string.Join(", ", InputSystem.devices.OfType<Pointer>().Select(p => $"{p.name} enabled {p.enabled}"));
+            return $"screen {screen}, body under pointer {body}, place pressed {place?.IsPressed()} from {place?.activeControl?.path}, " +
+                $"point {point?.ReadValue<Vector2>()} from {point?.activeControl?.path}, blocked {Field("pressBlocked")}, pointers: {devices}";
+        }
+
         IEnumerator PlaceOnAnteriorRight()
         {
             var zone = zones.First(z => z.Zone.PositionId == "anterior-right");
@@ -240,7 +247,7 @@ namespace AuscultaVR.Tests
             yield return new WaitForFixedUpdate();
             yield return new WaitForSecondsRealtime(0.3f);
 
-            Assert.IsTrue(driver.IsPlaced);
+            Assert.IsTrue(driver.IsPlaced, DriverInputState(screen));
             Assert.Less(Vector3.Distance(driver.transform.position, zone.transform.position), 0.03f);
             Assert.Greater(Vector3.Dot(driver.transform.forward, zone.transform.forward), 0.7f, "chest-piece must face the skin");
             Assert.AreSame(zone, controller.ActiveZone);

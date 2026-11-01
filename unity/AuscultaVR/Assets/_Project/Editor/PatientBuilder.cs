@@ -47,6 +47,20 @@ namespace AuscultaVR.Editor
             public Vector3 ChestCentre;
         }
 
+        /// <summary>A rigged body, and how its bone names map to the names the pose code uses.</summary>
+        public sealed class BodySource
+        {
+            public string Path;
+            public System.Func<string, string> LogicalName;
+        }
+
+        static readonly BodySource Production = new BodySource
+        {
+            Path = AvatarPath,
+            // Bone names end in a running number, as in CC_Base_L_Thigh_04.
+            LogicalName = n => n.StartsWith("CC_Base_") ? n.Substring(8, n.LastIndexOf('_') - 8) : n,
+        };
+
         struct ZoneSpot
         {
             public string PositionId;
@@ -70,7 +84,7 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var baked = BakeSeatedBody(materials.PatientSurfaces, false, out var surfaces, out float clavicleY);
+            var baked = BakeSeatedBody(Production, materials.PatientSurfaces, false, out var surfaces, out float clavicleY);
             var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
@@ -314,16 +328,14 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>Poses the body by aiming bones at target directions, then bakes every surface into one mesh.</summary>
-        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, bool relaxed, out Material[] slots, out float clavicleY)
+        static Mesh BakeSeatedBody(BodySource body, Dictionary<string, Material> surfaces, bool relaxed, out Material[] slots, out float clavicleY)
         {
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarPath);
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(body.Path);
             var model = Object.Instantiate(source);
-            // The imported root carries a 1.18 scale; at 1 the body is its modelled 1.67 m.
+            // glTFast can leave a scale on the imported root (1.18 on the production body); at 1 the body has its modelled height.
             model.transform.localScale = Vector3.one;
-            // Bone names end in a running number, as in CC_Base_L_Thigh_04.
-            var map = model.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("CC_Base_"))
-                .GroupBy(t => t.name.Substring(0, t.name.LastIndexOf('_'))).ToDictionary(g => g.Key, g => g.First());
-            Transform B(string n) => map["CC_Base_" + n];
+            var map = model.GetComponentsInChildren<Transform>().GroupBy(t => body.LogicalName(t.name)).ToDictionary(g => g.Key, g => g.First());
+            Transform B(string n) => map.TryGetValue(n, out var bone) ? bone : null;
 
             B("Hip").position = new Vector3(0f, SeatHeight + PelvisAboveSeat, PelvisZ);
 
@@ -392,10 +404,10 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>The candidate under review, baked apart from the production patient's mesh.</summary>
-        public static Mesh BakeRelaxedBody(Dictionary<string, Material> surfaces, out Material[] slots)
+        public static Mesh BakeRelaxedBody(string meshName, Dictionary<string, Material> surfaces, out Material[] slots, BodySource body = null)
         {
-            var mesh = BakeSeatedBody(surfaces, true, out slots, out _);
-            mesh.name = "PatientBodyEvaluation";
+            var mesh = BakeSeatedBody(body ?? Production, surfaces, true, out slots, out _);
+            mesh.name = meshName;
             return TrainerContentBuilder.SaveMesh(mesh);
         }
 
@@ -429,8 +441,18 @@ namespace AuscultaVR.Editor
                 hand.rotation = Quaternion.AngleAxis(roll, axis) * hand.rotation;
                 // Share the roll along the forearm, so the wrist does not wring.
                 var forearm = (hand.position - B(s + "_Forearm").position).normalized;
-                Turn(B(s + "_ForearmTwist01"), forearm, roll * 0.33f);
-                Turn(B(s + "_ForearmTwist02"), forearm, roll * 0.66f);
+                if (B(s + "_ForearmTwist01") != null)
+                {
+                    Turn(B(s + "_ForearmTwist01"), forearm, roll * 0.33f);
+                    Turn(B(s + "_ForearmTwist02"), forearm, roll * 0.66f);
+                }
+                else
+                {
+                    // No twist bones: the forearm takes half the roll, and the hand keeps its aim.
+                    var handRotation = hand.rotation;
+                    Turn(B(s + "_Forearm"), forearm, roll * 0.5f);
+                    hand.rotation = handRotation;
+                }
 
                 var curlAxis = Vector3.Cross(Vector3.up, axis).normalized;
                 foreach (var finger in new[] { "Index", "Mid", "Ring", "Pinky" })

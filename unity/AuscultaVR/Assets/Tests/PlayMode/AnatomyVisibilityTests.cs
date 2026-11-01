@@ -8,6 +8,7 @@ using AuscultaVR.Quiz;
 using AuscultaVR.UI;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -23,6 +24,24 @@ namespace AuscultaVR.Tests
         QuizController quiz;
         TrainerController trainer;
         StethoscopeMouseDriver driver;
+        List<Pointer> realPointers;
+
+        // A real cursor resting over a zone would otherwise count as hovering it.
+        [SetUp]
+        public void RemoveRealPointers()
+        {
+            realPointers = InputSystem.devices.OfType<Pointer>().ToList();
+            foreach (var pointer in realPointers)
+                InputSystem.RemoveDevice(pointer);
+        }
+
+        [TearDown]
+        public void RestoreRealPointers()
+        {
+            foreach (var pointer in realPointers)
+                InputSystem.AddDevice(pointer);
+        }
+
         WaveformView waveform;
         ZoneTrigger zone;
 

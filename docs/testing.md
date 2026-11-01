@@ -131,7 +131,9 @@ scene, which was the other suspect.
 **Resolved 2026-11-01.** The failure came back, and diagnostics showed the `Point` action reading the
 real mouse: a Vector2 action follows the largest value among its bound devices, and a disabled mouse
 keeps its last position. Results therefore depended on where the cursor was. It is a test fault: the
-app has one mouse. Scene tests now limit the input asset to their own devices.
+app has one mouse. Clearing the position and limiting the input asset's devices did not work; scene
+tests now remove real pointers for each test and add them back afterwards. `AnatomyVisibilityTests`
+needed the same, because a real cursor resting over a zone counted as hovering it.
 
 ## Visual transformation results (2026-10-31)
 

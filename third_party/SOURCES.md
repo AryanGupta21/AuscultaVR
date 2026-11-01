@@ -11,6 +11,8 @@ downloaded on 2026-10-31 unless stated.
 | `realistic_old_russian_guy_animated.glb` | Jungle Jim. [Source](https://sketchfab.com/3d-models/realistic-old-russian-guy-animated-6b8009a6e4f747f59ccadb121adc3679), downloaded 2026-11-01 | CC BY 4.0 | Patient | `tools/prepare_patient_model.py` removes blend shapes and animation and splits out textures; scene posed seated and baked to a static mesh at build time; skin metallic set to 0 |
 | `terrazzo_tiles`, `white_plaster_02`, `hospital_room` | Poly Haven. [Site](https://polyhaven.com/) | CC0 | Floor and wall surfaces. HDRI downloaded, not used in the current scene | Tinted in the material |
 
+Evaluation only, not in production: a body generated with [MPFB](https://extensions.blender.org/add-ons/mpfb/) 2.0.18 in Blender 5.2.3 by `tools/generate_patient_body.py` and `tools/export_patient_body.py`, with assets from `makehuman_system_assets_cc0.zip` ([MakeHuman](https://www.makehumancommunity.org/)), downloaded 2026-11-01. The pack's own listing marks all 94 assets CC0. Skin `middleage_asian_male`, hair `short04`, trousers cut from `male_casualsuit04`. Files are in `Art/ThirdParty/MakeHuman/`. MPFB's code is GPLv3 and is a tool only; none of it ships in the application.
+
 ## Required credits
 
 - BodyParts3D, © The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan.
