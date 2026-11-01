@@ -128,7 +128,7 @@ recorded sound arose.
 
 | Milestone | State |
 |---|---|
-| 2 Patient, room | Patient replaced on 2026-11-01 with a slim MakeHuman body (`docs/patient-asset-evaluation.md`), posed seated and baked static. **No gown yet**: chest bare, temporary trousers. Room is procedural with CC0 surfaces |
+| 2 Patient, room | Patient replaced on 2026-11-01 with a slim MakeHuman body (`docs/patient-asset-evaluation.md`), posed seated and baked static. A separate gown mesh is worn lowered to the waist. Room is procedural with CC0 surfaces |
 | 3 Anatomy | Done. Five lobes, trachea, main and lobar bronchi, rib cage, sternum, clavicles, scapulae, thoracic spine |
 | 4 Reveal | Done. `AuscultaVR/RevealLit`, opaque dithered clip, dark interior |
 | 5 Stethoscope, markers | Done. Default, hover, contact, active and completed states; contact shadow; smoothed movement |
@@ -180,8 +180,13 @@ Automated checks confirm each zone plays its own clips and can be reached from i
 
 - The patient has about 38,000 triangles and a 2K skin. Its normal map is estimated from the colour
   texture, so it is a shading aid, not measured relief. The face is plain in close-up.
-- The patient has no gown yet, and the trousers are a stock outfit cut at the waist. The real gown
-  mesh is the next milestone.
+- The gown is a separate static mesh draped by Blender's cloth solver (`tools/drape_gown.py`) on the
+  seated body, worn lowered to the waist so all seven zones stay on skin. It has no sleeves or ties,
+  and the back is more crumpled than the front. Arms were left out of the cloth's collider so it falls
+  under the hands, so the hands rest on it without a true contact fit. His upper body is bare; **the
+  presentation still needs Dr Soumya's review.** Hidden shorts are a stock outfit cut down.
+- Re-running the drape needs Blender, and its result can change between runs. If the pose changes,
+  export the body again (AuscultaVR → Export Body For Gown Drape) and redrape.
 - The patient's feet hang above the floor from the 50 cm couch.
 - The tubing is a rigid mesh, so it can clip into the hand or thigh.
 - The monitor is deliberately off, so that no vital signs are invented.

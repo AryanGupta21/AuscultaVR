@@ -19,6 +19,7 @@ namespace AuscultaVR.Editor
     {
         const string ThirdParty = "Assets/_Project/Art/ThirdParty";
         const string AvatarPath = ThirdParty + "/MakeHuman/PatientBody.glb";
+        const string GownPath = "Assets/_Project/Art/Patient/Gown.glb";
         const string LungPath = ThirdParty + "/HRA/VH_M_Lung.glb";
         const string BonesPath = ThirdParty + "/BodyParts3D/";
 
@@ -26,6 +27,8 @@ namespace AuscultaVR.Editor
         const float PelvisAboveSeat = 0.09f;
         const float PelvisZ = -0.06f;
         const float CushionSink = 0.006f;
+        // In the model's rest pose, only the arms lie further from the centre line than this.
+        const float ArmRestX = 0.2f;
         // Relaxed pose: where the wrist rests, as a share of the thigh and metres above its bone.
         const float HandAlongThigh = 0.74f;
         const float HandAboveThigh = 0.135f;
@@ -75,7 +78,7 @@ namespace AuscultaVR.Editor
             var external = new GameObject("ExternalBody");
             external.transform.SetParent(root.transform, false);
 
-            var baked = BakeSeatedBody(materials.PatientSurfaces, out var surfaces, out float clavicleY);
+            var baked = BakeSeatedBody(materials.PatientSurfaces, null, out var surfaces, out float clavicleY);
             var bodyMesh = TrainerContentBuilder.SaveMesh(baked);
             var body = new GameObject("Skin") { layer = bodyLayer };
             body.transform.SetParent(external.transform, false);
@@ -128,11 +131,26 @@ namespace AuscultaVR.Editor
                 BuildZone(spot, zone, hit, zonesRoot, collider, materials.Marker, zoneLayer);
             }
 
+            BuildGown(root.transform, materials.Gown, bodyLayer);
+
             var result = new Result { ChestCentre = chestCentre };
             if (problems.Count == 0)
                 result.Prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/_Project/Prefabs/Patient.prefab");
             Object.DestroyImmediate(root);
             return result;
+        }
+
+        /// <summary>The gown is draped in Blender on this seated body (tools/drape_gown.py), so it is static here.</summary>
+        static void BuildGown(Transform parent, Material material, int bodyLayer)
+        {
+            var clothing = new GameObject("Clothing").transform;
+            clothing.SetParent(parent, false);
+            var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(GownPath).GetComponentInChildren<MeshFilter>().sharedMesh;
+            var gown = new GameObject("Gown") { layer = bodyLayer };
+            gown.transform.SetParent(clothing, false);
+            gown.AddComponent<MeshFilter>().sharedMesh = mesh;
+            gown.AddComponent<MeshRenderer>().sharedMaterial = material;
+            gown.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
         /// <summary>The renderers of each anatomical structure, by the ids used in AnatomyMappingSO.</summary>
@@ -319,7 +337,7 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>Poses the body by aiming bones at target directions, then bakes every surface into one mesh.</summary>
-        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, out Material[] slots, out float clavicleY)
+        static Mesh BakeSeatedBody(Dictionary<string, Material> surfaces, List<Vector3> restPositions, out Material[] slots, out float clavicleY)
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarPath);
             var model = Object.Instantiate(source);
@@ -355,6 +373,7 @@ namespace AuscultaVR.Editor
                 var transform = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one);
                 int first = vertices.Count;
                 vertices.AddRange(part.vertices.Select(v => transform.MultiplyPoint3x4(v)));
+                restPositions?.AddRange(skin.sharedMesh.vertices);
                 normals.AddRange(part.normals.Select(n => transform.MultiplyVector(n).normalized));
                 uvs.AddRange(part.uv);
                 if (!triangles.TryGetValue(surface, out var list)) triangles[surface] = list = new List<int>();
@@ -382,6 +401,34 @@ namespace AuscultaVR.Editor
             mesh.RecalculateBounds();
             mesh.RecalculateTangents();
             return mesh;
+        }
+
+        /// <summary>
+        /// Writes the seated body for the Blender gown drape: Unity coordinates, skin and shorts, without the
+        /// arms, so the cloth falls under the hands and onto the thighs.
+        /// </summary>
+        public static void WriteGownCollider(Dictionary<string, Material> surfaces, string path)
+        {
+            var rest = new List<Vector3>();
+            var mesh = BakeSeatedBody(surfaces, rest, out var slots, out _);
+            var vertices = mesh.vertices;
+            var text = new System.Text.StringBuilder();
+            var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (var v in vertices)
+                text.AppendLine(string.Format(invariant, "v {0} {1} {2}", v.x, v.y, v.z));
+            for (int slot = 0; slot < slots.Length; slot++)
+            {
+                if (slots[slot] != surfaces["Human.body"] && slots[slot] != surfaces["Human.male_casualsuit04"]) continue;
+                var triangles = mesh.GetTriangles(slot);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                    if (Mathf.Abs(rest[a].x) > ArmRestX || Mathf.Abs(rest[b].x) > ArmRestX || Mathf.Abs(rest[c].x) > ArmRestX) continue;
+                    text.AppendLine($"f {a + 1} {b + 1} {c + 1}");
+                }
+            }
+            System.IO.File.WriteAllText(path, text.ToString());
+            Object.DestroyImmediate(mesh);
         }
 
         /// <summary>Slight slump, lowered shoulders, and hands resting on the thighs with curled fingers.</summary>

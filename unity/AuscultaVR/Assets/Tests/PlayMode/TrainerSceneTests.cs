@@ -110,6 +110,7 @@ namespace AuscultaVR.Tests
                 var ray = view.ScreenPointToRay(view.WorldToScreenPoint(zone.transform.position));
                 Assert.IsTrue(Physics.Raycast(ray, out var hit, 5f, body), zone.name);
                 Assert.Less(Vector3.Distance(hit.point, zone.transform.position), zone.GetComponent<SphereCollider>().radius, zone.name);
+                Assert.AreEqual("Skin", hit.collider.name, zone.name + " must be reached on skin, not on the gown");
             }
         }
 

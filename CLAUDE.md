@@ -16,6 +16,7 @@ Updated 2026-11-01.
 | D8 | The patient is a third-party model posed and baked in Unity (`third_party/SOURCES.md`) and sits upright on the couch edge, not lying down, so the back is reachable. Regenerate with AuscultaVR → Build Trainer Content. |
 | D9 | On desktop, "haptics" is a visual pulse plus gamepad rumble when one is connected. A zone keeps its clip until N (new patient). |
 | D10 | Quiz panel is screen-space for now. A quiz play counts when the clip starts, so lifting early still uses it; answers are open at once and listening is not required. |
+| D13 | Patient is a slim MakeHuman body (adopted 2026-11-01), seated, with a separate Blender-draped gown lowered to the waist so all seven zones stay on skin; pending Dr Soumya's review of the presentation. |
 | D12 | Visual transformation (2026-10-31): X-ray reveal, lobe highlighting and anatomical labels only in Free Listening and a separate anatomy mode, **off** in Training (3D), tests and audio-only sessions. Waveforms hidden during unanswered questions and tests. Anatomy is an educational approximation until medically reviewed; a highlight is never the proven origin of a recorded sound. Zones keep identity, meaning, audio mapping and log ids; only coordinates may move. |
 | D11 | Study design tools: 3 subject-separate groups (`training`, `test_a`, `test_b`) from `tools/build_split.py`; training is quiz rounds with feedback in both conditions; pre-test and post-test are audio-only with no feedback; the "both" class stays; codes are `P` + 3 digits. No participant data before ethics approval. |
 

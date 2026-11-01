@@ -1,4 +1,4 @@
-"""Bake stage1.blend to PatientBody.glb: targets and helpers baked, top of the outfit removed.
+"""Bake stage1.blend to PatientBody.glb: targets and helpers baked, outfit cut down to shorts.
 
 Run: blender -b OUTPUT_DIR/stage1.blend --python tools/export_patient_body.py -- OUTPUT_DIR
 """
@@ -10,18 +10,16 @@ from bl_ext.user_default.mpfb.services.exportservice import ExportService
 body = bpy.data.objects["Human"]
 rig = bpy.data.objects["Human.rig"]
 bpy.ops.object.select_all(action="DESELECT")
-# Clothes add a mask that hides the skin beneath them. Only the trousers are kept, so the mask must
-# stay on the lower legs: the torso and hips have to remain, or the seated waist shows a gap.
-WAIST = 1.03
-MID_THIGH = 0.72
+# Clothes add a mask that hides the skin beneath them. Only shorts are kept, under the gown, so the
+# whole body must stay.
+WAIST, ABOVE_KNEE = 1.03, 0.62
 for modifier in [m for m in body.modifiers if m.type == "MASK" and m.name != "Hide helpers"]:
-    group = body.vertex_groups[modifier.vertex_group]
-    group.remove([v.index for v in body.data.vertices if (body.matrix_world @ v.co).z > MID_THIGH])
+    body.modifiers.remove(modifier)
 TargetService.bake_targets(body)
 ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, remove_helpers=True)
 clothes = bpy.data.objects["Human.male_casualsuit04"]
 bm = bmesh.new(); bm.from_mesh(clothes.data)
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if (clothes.matrix_world @ v.co).z > WAIST], context="VERTS")
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not ABOVE_KNEE < (clothes.matrix_world @ v.co).z <= WAIST], context="VERTS")
 bm.to_mesh(clothes.data); bm.free()
 print("BODY VERTS", len(body.data.vertices), "TRIS", sum(len(p.vertices) - 2 for p in body.data.polygons), "SK", bool(body.data.shape_keys), [m.name for m in body.modifiers])
 print("Z RANGE", min((body.matrix_world @ v.co).z for v in body.data.vertices), max((body.matrix_world @ v.co).z for v in body.data.vertices))

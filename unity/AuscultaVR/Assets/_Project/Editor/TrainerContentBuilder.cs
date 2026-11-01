@@ -639,11 +639,18 @@ namespace AuscultaVR.Editor
             return AssetDatabase.LoadAssetAtPath<Mesh>(path);
         }
 
+        [MenuItem("AuscultaVR/Export Body For Gown Drape")]
+        static void ExportGownCollider()
+        {
+            PatientBuilder.WriteGownCollider(CreateMaterials().PatientSurfaces, "Temp/patient_gown_collider.obj");
+        }
+
         internal static Materials CreateMaterials()
         {
             var m = new Materials
             {
                 PatientSurfaces = PatientSurfaces(),
+                Gown = GownMaterial(),
                 Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
                 Lung = LitMaterial("LungTissue", new Color(0.76f, 0.46f, 0.46f), 0.5f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
@@ -696,6 +703,15 @@ namespace AuscultaVR.Editor
                 ["Human.eyebrow001"] = CutoutMaterial("Brows", PatientTextures + "eyebrow001.png"),
                 ["Human.eyelashes01"] = CutoutMaterial("Lashes", PatientTextures + "eyelashes01.png"),
             };
+        }
+
+        static Material GownMaterial()
+        {
+            var material = LitMaterial("Gown", Color.white, 0.14f);
+            material.SetTexture("_BaseMap", Texture("Assets/_Project/Art/Patient/GownFabric.png"));
+            material.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         static Material PatientLit(string materialName, string texture, float smoothness)
