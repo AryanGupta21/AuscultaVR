@@ -8,7 +8,7 @@ namespace AuscultaVR.Editor
     /// </summary>
     static class ProceduralMeshes
     {
-        const int TubeSides = 12;
+        const int TubeSides = 24;
         const int SamplesPerSegment = 5;
 
         /// <summary>The skin-facing diaphragm: a shallow dome with one pressed ring. +Z is the skin.</summary>
@@ -89,7 +89,7 @@ namespace AuscultaVR.Editor
                 new Vector3(0.02f, -0.004f, 0.25f), new Vector3(0.032f, -0.008f, 0.32f), new Vector3(0.06f, -0.016f, 0.44f),
                 new Vector3(0.11f, -0.03f, 0.62f), new Vector3(0.3f, -0.08f, 1.5f), new Vector3(0.7f, -0.2f, 4f),
             };
-            var radii = new[] { 0.04f, 0.0425f, 0.0405f, 0.0445f, 0.042f, 0.0465f, 0.0445f, 0.05f, 0.054f, 0.056f };
+            var radii = new[] { 0.034f, 0.036f, 0.0345f, 0.038f, 0.036f, 0.04f, 0.038f, 0.043f, 0.046f, 0.048f };
             var mesh = Tube(path, radii);
             mesh.name = "CoatSleeve";
             return mesh;
@@ -98,7 +98,7 @@ namespace AuscultaVR.Editor
         /// <summary>The turned-back cuff at the wrist.</summary>
         public static Mesh Cuff()
         {
-            var mesh = Tube(new[] { Vector3.zero, new Vector3(0f, 0f, 0.022f), new Vector3(0f, 0f, 0.045f) }, new[] { 0.042f, 0.044f, 0.046f });
+            var mesh = Tube(new[] { Vector3.zero, new Vector3(0f, 0f, 0.022f), new Vector3(0f, 0f, 0.045f) }, new[] { 0.036f, 0.0375f, 0.039f });
             mesh.name = "CoatCuff";
             return mesh;
         }
@@ -140,7 +140,7 @@ namespace AuscultaVR.Editor
                         {
                             int a = start + y * (cells + 1) + x;
                             int b = a + 1, c = a + cells + 1, d = c + 1;
-                            triangles.AddRange(new[] { a, c, d, a, d, b });
+                            triangles.AddRange(new[] { a, d, c, a, b, d });
                         }
                     }
                 }

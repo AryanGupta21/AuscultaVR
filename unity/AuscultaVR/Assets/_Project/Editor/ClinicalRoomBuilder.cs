@@ -150,7 +150,7 @@ namespace AuscultaVR.Editor
             key.spotAngle = 100f;
             key.innerSpotAngle = 60f;
             key.range = 6f;
-            key.intensity = 6.5f;
+            key.intensity = 5f;
             key.color = new Color(1f, 0.97f, 0.93f);
             key.shadows = LightShadows.Soft;
 

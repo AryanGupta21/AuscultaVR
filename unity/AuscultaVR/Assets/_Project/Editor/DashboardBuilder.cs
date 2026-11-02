@@ -280,7 +280,7 @@ namespace AuscultaVR.Editor
         {
             image.sprite = TrainerContentBuilder.RoundedSprite();
             image.type = Image.Type.Sliced;
-            image.color = TrainerContentBuilder.UiPanel;
+            image.color = new Color(TrainerContentBuilder.UiPanel.r, TrainerContentBuilder.UiPanel.g, TrainerContentBuilder.UiPanel.b, 0.98f);
             image.raycastTarget = false;
         }
 

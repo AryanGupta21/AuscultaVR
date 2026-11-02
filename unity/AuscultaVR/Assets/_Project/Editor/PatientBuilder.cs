@@ -210,7 +210,7 @@ namespace AuscultaVR.Editor
         static Mesh ConformingRing(ZoneSpot spot, Transform zone, MeshCollider body)
         {
             const int sides = 48;
-            const float inner = 0.019f, outer = 0.022f, lift = 0.0015f;
+            const float inner = 0.0205f, outer = 0.022f, lift = 0.0015f;
             var points = new List<Vector3>();
             var normals = new List<Vector3>();
             for (int i = 0; i < sides; i++)

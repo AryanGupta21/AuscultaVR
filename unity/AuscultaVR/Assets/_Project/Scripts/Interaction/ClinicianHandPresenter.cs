@@ -14,7 +14,7 @@ namespace AuscultaVR.Interaction
         [SerializeField] Transform arm;
         [SerializeField] Transform wrist;
         [Tooltip("Direction the arm runs from the wrist: to the viewer's right, up, and toward the viewer.")]
-        [SerializeField] Vector3 armDirection = new Vector3(0.4f, -1f, 1.15f);
+        [SerializeField] Vector3 armDirection = new Vector3(0.62f, -1.25f, 1f);
 
         public bool IsShown => hand != null && hand.activeSelf;
 

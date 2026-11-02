@@ -18,14 +18,16 @@ from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 collider_path, output_path = argv[0], argv[1]
-FRAMES = int(argv[2]) if len(argv) > 2 else 90
+FRAMES = int(argv[2]) if len(argv) > 2 else 130
 
 WAIST_Y = 0.755          # Unity height of the pinned fold.
 SKIN_GAP = 0.012         # Fabric sits this far off the skin at the waist.
 CLOTH_CLEARANCE = 0.012  # Kept off colliders while falling, so smoothing cannot sink it into the body.
 RINGS, COLUMNS = 46, 150
-SKIRT_FRONT, SKIRT_BACK = 0.54, 0.33   # Longer over the lap; behind, just enough to reach the couch.
-FOLD_RINGS, FOLD_LENGTH = 16, 0.17
+SKIRT_FRONT, SKIRT_BACK = 0.56, 0.5   # Over the lap, and long enough behind to rest on the seat.
+FOLD_RINGS, FOLD_LENGTH = 12, 0.11
+SKIRT_SIDE_TRIM = 0.24
+BACKREST_TRIM_X = 0.3    # Blender x; Unity -0.3, the patient's left side.
 SEAT_TOP = 0.503
 SEAT_MIN, SEAT_MAX = (-0.38, -0.57), (0.94, 0.17)    # Unity x, z.
 
@@ -95,7 +97,9 @@ def build_gown(centre, ring):
                 # Gathers: the wide gown fabric bunches where it meets the waist.
                 gather = 0.012 * t * math.sin(gathers * angle + column * 0.0)
                 facing = (1.0 - math.sin(angle)) * 0.5    # 1 toward the patient's front, 0 behind.
-                span = length if length is not None else SKIRT_BACK + (SKIRT_FRONT - SKIRT_BACK) * facing
+                # Short at the hips, or the sides reach the raised backrest and crumple against it.
+                side = math.cos(angle) ** 2
+                span = length if length is not None else (SKIRT_BACK + (SKIRT_FRONT - SKIRT_BACK) * facing) * (1.0 - SKIRT_SIDE_TRIM * side)
                 reach = radius + span * t + gather
                 vertices.append(centre + Vector((math.cos(angle) * reach, math.sin(angle) * reach, lift + rise * t)))
                 uvs.append((column / COLUMNS * 3.0, t * span / 0.5))
@@ -137,7 +141,7 @@ def simulate(gown, colliders):
     cloth.settings.tension_stiffness = 12
     cloth.settings.compression_stiffness = 12
     cloth.settings.shear_stiffness = 6
-    cloth.settings.bending_stiffness = 1.0
+    cloth.settings.bending_stiffness = 0.6
     cloth.settings.air_damping = 2.0
     cloth.settings.tension_damping = 5
     cloth.settings.vertex_group_mass = "pin"
@@ -160,6 +164,17 @@ def simulate(gown, colliders):
     bpy.ops.object.modifier_apply(modifier=cloth.name)
 
 
+def trim_at_backrest(gown):
+    """Fabric pressed against the raised backrest crumples into strips, so end it just before there."""
+    edit = bmesh.new()
+    edit.from_mesh(gown.data)
+    edit.verts.ensure_lookup_table()
+    world = gown.matrix_world
+    bmesh.ops.delete(edit, geom=[v for v in edit.verts if (world @ v.co).x > BACKREST_TRIM_X], context="VERTS")
+    edit.to_mesh(gown.data)
+    edit.free()
+
+
 def finish(gown):
     """Smooth stray solver noise, and leave one object with no pin group."""
     smooth = gown.modifiers.new("Smooth", "SMOOTH")
@@ -167,6 +182,7 @@ def finish(gown):
     smooth.iterations = 4
     bpy.ops.object.modifier_apply(modifier=smooth.name)
     gown.vertex_groups.clear()
+    trim_at_backrest(gown)
     bounds = [gown.matrix_world @ Vector(c) for c in gown.bound_box]
     print("GOWN Z", min(c.z for c in bounds), max(c.z for c in bounds), "VERTS", len(gown.data.vertices))
     bpy.ops.object.select_all(action="DESELECT")

@@ -19,8 +19,8 @@ namespace AuscultaVR.Interaction
         [SerializeField] StethoscopeMouseDriver stethoscope;
         [SerializeField] ZoneTrigger[] zones = System.Array.Empty<ZoneTrigger>();
 
-        [SerializeField] Color defaultColor = new Color(0.74f, 0.86f, 0.92f, 0.8f);
-        [SerializeField] Color hoverColor = new Color(0.82f, 0.92f, 0.95f, 0.85f);
+        [SerializeField] Color defaultColor = new Color(0.86f, 0.93f, 0.96f, 0.42f);
+        [SerializeField] Color hoverColor = new Color(0.86f, 0.95f, 0.98f, 0.85f);
         [SerializeField] Color contactColor = new Color(0.55f, 0.85f, 0.92f, 0.95f);
         [SerializeField] Color activeColor = new Color(0.30f, 0.72f, 0.85f, 1f);
         [SerializeField] Color completedColor = new Color(0.50f, 0.78f, 0.64f, 0.7f);
