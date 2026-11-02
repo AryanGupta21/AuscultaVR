@@ -4,25 +4,80 @@ using UnityEngine;
 namespace AuscultaVR.Editor
 {
     /// <summary>
-    /// Generates couch, room and stethoscope meshes: rounded boxes and tubes swept along splines.
+    /// Generates couch, room and stethoscope meshes: rounded boxes, turned profiles and tubes swept along splines.
     /// </summary>
     static class ProceduralMeshes
     {
         const int TubeSides = 12;
         const int SamplesPerSegment = 5;
 
-        /// <summary>Tubing that leaves the chest-piece and hangs down under its own weight.</summary>
-        public static Mesh StethoscopeTube()
+        /// <summary>The skin-facing diaphragm: a shallow dome with one pressed ring. +Z is the skin.</summary>
+        public static Mesh StethoscopeDiaphragm()
         {
-            var path = new[]
+            return Lathe("StethoscopeDiaphragm", new[]
             {
-                new Vector3(0f, -0.018f, -0.012f), new Vector3(-0.012f, -0.065f, -0.03f), new Vector3(-0.01f, -0.13f, -0.075f),
-                new Vector3(0.03f, -0.22f, -0.115f), new Vector3(0.05f, -0.31f, -0.13f),
+                new Vector2(0f, 0f), new Vector2(0.0085f, -0.0002f), new Vector2(0.0092f, -0.0002f), new Vector2(0.0097f, -0.0007f),
+                new Vector2(0.0102f, -0.0003f), new Vector2(0.0175f, -0.0007f), new Vector2(0.0205f, -0.0014f), new Vector2(0.0205f, -0.004f),
+            });
+        }
+
+        /// <summary>The soft ring that holds the diaphragm to the chest-piece.</summary>
+        public static Mesh StethoscopeRetainingRing()
+        {
+            return Lathe("StethoscopeRetainingRing", new[]
+            {
+                new Vector2(0.0196f, -0.0015f), new Vector2(0.0222f, -0.0012f), new Vector2(0.0234f, -0.0018f), new Vector2(0.0239f, -0.003f),
+                new Vector2(0.0239f, -0.0068f), new Vector2(0.0232f, -0.0078f), new Vector2(0.0218f, -0.0084f),
+            });
+        }
+
+        /// <summary>The steel head behind the ring, narrowing to a shallow bell.</summary>
+        public static Mesh StethoscopeChestPiece()
+        {
+            return Lathe("StethoscopeChestPiece", new[]
+            {
+                new Vector2(0.0218f, -0.008f), new Vector2(0.0224f, -0.0098f), new Vector2(0.022f, -0.0122f), new Vector2(0.0196f, -0.0148f),
+                new Vector2(0.015f, -0.0166f), new Vector2(0.0108f, -0.0178f), new Vector2(0.0092f, -0.0192f), new Vector2(0.0084f, -0.0204f),
+                new Vector2(0.006f, -0.021f), new Vector2(0f, -0.021f),
+            });
+        }
+
+        /// <summary>Metal stem along +Z, ending in the barb that the tubing pushes onto.</summary>
+        public static Mesh StethoscopeStem()
+        {
+            return Lathe("StethoscopeStem", new[]
+            {
+                new Vector2(0.0052f, 0f), new Vector2(0.0052f, 0.0115f), new Vector2(0.0063f, 0.013f), new Vector2(0.0063f, 0.0168f),
+                new Vector2(0.0052f, 0.018f), new Vector2(0.0038f, 0.0192f), new Vector2(0.0038f, 0.026f), new Vector2(0f, 0.026f),
+            });
+        }
+
+        /// <summary>Two ear tubes rising from the yoke at the origin along +Y.</summary>
+        public static Mesh StethoscopeEarTubes()
+        {
+            float[] radii = { 0.0028f, 0.0024f, 0.0022f, 0.0022f, 0.0022f };
+            return Combine("StethoscopeEarTubes", Tube(EarTube(-1f), radii), Tube(EarTube(1f), radii));
+        }
+
+        /// <summary>Soft ear tips and the yoke sleeve that joins the tubing to the ear tubes.</summary>
+        public static Mesh StethoscopeHeadsetRubber()
+        {
+            var left = EarTube(-1f);
+            var right = EarTube(1f);
+            var tipRadii = new[] { 0.0035f, 0.0062f, 0.0048f };
+            return Combine("StethoscopeHeadsetRubber",
+                Tube(new[] { new Vector3(0f, -0.034f, 0f), new Vector3(0f, -0.012f, 0f), new Vector3(0f, 0.014f, 0f) }, new[] { 0.0054f, 0.0058f, 0.0048f }),
+                Tube(new[] { left[4], left[4] + new Vector3(0.006f, 0.006f, 0f), left[4] + new Vector3(0.011f, 0.012f, 0f) }, tipRadii),
+                Tube(new[] { right[4], right[4] + new Vector3(-0.006f, 0.006f, 0f), right[4] + new Vector3(-0.011f, 0.012f, 0f) }, tipRadii));
+        }
+
+        static Vector3[] EarTube(float side)
+        {
+            return new[]
+            {
+                new Vector3(0f, 0.008f, 0f), new Vector3(side * 0.018f, 0.05f, 0f), new Vector3(side * 0.058f, 0.13f, 0f),
+                new Vector3(side * 0.072f, 0.2f, 0f), new Vector3(side * 0.05f, 0.245f, 0f),
             };
-            float[] radii = { 0.0045f, 0.0045f, 0.0045f, 0.0045f, 0.0045f };
-            var mesh = Tube(path, radii);
-            mesh.name = "StethoscopeTube";
-            return mesh;
         }
 
         /// <summary>A coat sleeve along +Z, bent at the elbow and creased, long enough to leave any view.</summary>
@@ -46,15 +101,6 @@ namespace AuscultaVR.Editor
             var mesh = Tube(new[] { Vector3.zero, new Vector3(0f, 0f, 0.022f), new Vector3(0f, 0f, 0.045f) }, new[] { 0.042f, 0.044f, 0.046f });
             mesh.name = "CoatCuff";
             return mesh;
-        }
-
-        /// <summary>The two metal ear tubes and tips, joined to the end of the tubing.</summary>
-        public static Mesh StethoscopeEarTubes()
-        {
-            var left = new[] { new Vector3(0.05f, -0.31f, -0.13f), new Vector3(0.02f, -0.37f, -0.13f), new Vector3(-0.01f, -0.44f, -0.13f), new Vector3(0.01f, -0.47f, -0.13f) };
-            var right = new[] { new Vector3(0.05f, -0.31f, -0.13f), new Vector3(0.08f, -0.37f, -0.13f), new Vector3(0.11f, -0.44f, -0.13f), new Vector3(0.09f, -0.47f, -0.13f) };
-            float[] radii = { 0.0035f, 0.0025f, 0.0025f, 0.005f };
-            return Combine("StethoscopeEarTubes", Tube(left, radii), Tube(right, radii));
         }
 
         /// <summary>Box with rounded edges, centred on the origin.</summary>
@@ -156,6 +202,33 @@ namespace AuscultaVR.Editor
             mesh.RecalculateBounds();
             foreach (var part in parts)
                 Object.DestroyImmediate(part);
+            return mesh;
+        }
+
+        /// <summary>Turns a (radius, z) outline around the Z axis, listed along the axis in either direction.</summary>
+        static Mesh Lathe(string meshName, Vector2[] profile)
+        {
+            const int sides = 48;
+            var rings = new List<Vector3[]>();
+            foreach (var point in profile)
+            {
+                var ring = new Vector3[sides];
+                for (int i = 0; i < sides; i++)
+                {
+                    float t = i * Mathf.PI * 2f / sides;
+                    ring[i] = new Vector3(Mathf.Cos(t) * point.x, Mathf.Sin(t) * point.x, point.y);
+                }
+                rings.Add(ring);
+            }
+            var mesh = Loft(rings, meshName);
+            // Loft's winding faces outward for rings stepping toward -Z; flip for the other sense.
+            if (profile[profile.Length - 1].y > profile[0].y)
+            {
+                var triangles = mesh.triangles;
+                System.Array.Reverse(triangles);
+                mesh.triangles = triangles;
+                mesh.RecalculateNormals();
+            }
             return mesh;
         }
 

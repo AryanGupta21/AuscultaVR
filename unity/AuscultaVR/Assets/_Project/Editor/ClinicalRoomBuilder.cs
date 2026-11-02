@@ -10,7 +10,7 @@ namespace AuscultaVR.Editor
     sealed class Materials
     {
         public Material Gown, ClinicianSkin, Coat, Bone, Lung, Airway, Marker, Pulse, ContactShadow;
-        public Material Upholstery, Paper, Metal, Rubber, Plastic, Floor, Wall, Ceiling, Cabinet, Screen, LampGlow;
+        public Material Upholstery, Paper, Metal, Steel, Rubber, Plastic, DiaphragmFilm, Floor, Wall, Ceiling, Cabinet, Screen, LampGlow;
         public Material Panel, Skirting, Warning, Glass;
         /// <summary>Patient materials by the name each surface has in the model file.</summary>
         public Dictionary<string, Material> PatientSurfaces;

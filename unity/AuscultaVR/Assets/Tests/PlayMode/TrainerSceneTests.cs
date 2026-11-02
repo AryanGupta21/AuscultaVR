@@ -237,6 +237,36 @@ namespace AuscultaVR.Tests
             yield return PlaceOnAnteriorRight();
         }
 
+        [UnityTest]
+        public IEnumerator TubingFollowsTheChestPieceAndReturnsToRest()
+        {
+            yield return LoadTrainer();
+            var tubing = driver.GetComponent<StethoscopeTubing>();
+            var headset = driver.transform.Find("Visual/Headset").gameObject;
+            var shadow = driver.transform.Find("Visual/ContactShadow").gameObject;
+            Assert.That(headset.activeSelf, Is.True, "The headset lies on the couch at rest.");
+            Assert.That(shadow.activeSelf, Is.False, "No contact shadow at rest.");
+
+            var screen = view.WorldToScreenPoint(zones.First(z => z.Zone.PositionId == "anterior-right").transform.position);
+            SetMouse(screen, true);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(driver.IsPlaced, Is.True, DriverInputState(screen));
+            Assert.That(headset.activeSelf, Is.False, "The headset is worn, so not on the couch.");
+            Assert.That(shadow.activeSelf, Is.True);
+            Assert.That(Vector3.Distance(tubing.FirstPoint, driver.transform.position), Is.LessThan(0.06f), "The tubing starts at the stem.");
+            var end = view.WorldToViewportPoint(tubing.LastPoint);
+            Assert.That(end.y < 0f || end.y > 1f || end.x < 0f || end.x > 1f || end.z < 0f, Is.True, $"The worn end must be off screen, was {end}.");
+
+            SetMouse(screen, false);
+            yield return null;
+            yield return null;
+            Assert.That(driver.IsPlaced, Is.False);
+            Assert.That(headset.activeSelf, Is.True);
+            Assert.That(shadow.activeSelf, Is.False);
+            Assert.That(Vector3.Distance(tubing.FirstPoint, driver.transform.position), Is.LessThan(0.06f), "The tubing returned with the chest-piece.");
+        }
+
         // Says which input the driver was reading, because a failure here has depended on the real mouse.
         string DriverInputState(Vector3 screen)
         {

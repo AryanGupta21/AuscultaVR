@@ -130,26 +130,31 @@ namespace AuscultaVR.Editor
             }
         }
 
+        // The back of the bell, on the couch paper.
+        const float RestAboveSeat = 0.025f;
+
         static GameObject BuildStethoscope(Materials m, int tipLayer)
         {
             var root = new GameObject("Stethoscope");
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
 
-            // A Unity cylinder runs along Y; turn it so the disc faces +Z, the skin.
-            Disc("Diaphragm", visual, new Vector3(0f, 0f, -0.003f), 0.021f, 0.0015f, m.Plastic);
-            Disc("RetainingRing", visual, new Vector3(0f, 0f, -0.005f), 0.0225f, 0.0025f, m.Rubber);
-            Disc("ChestPiece", visual, new Vector3(0f, 0f, -0.012f), 0.021f, 0.006f, m.Metal);
+            Part("Diaphragm", visual, ProceduralMeshes.StethoscopeDiaphragm(), m.DiaphragmFilm);
+            Part("RetainingRing", visual, ProceduralMeshes.StethoscopeRetainingRing(), m.Rubber);
+            Part("ChestPiece", visual, ProceduralMeshes.StethoscopeChestPiece(), m.Steel);
+            var stem = Part("Stem", visual, ProceduralMeshes.StethoscopeStem(), m.Steel);
+            stem.localPosition = new Vector3(0f, -0.018f, -0.012f);
+            stem.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var headset = new GameObject("Headset").transform;
+            headset.SetParent(visual, false);
+            Part("EarTubes", headset, ProceduralMeshes.StethoscopeEarTubes(), m.Steel);
+            Part("HeadsetRubber", headset, ProceduralMeshes.StethoscopeHeadsetRubber(), m.Rubber);
 
             var tube = new GameObject("Tube");
             tube.transform.SetParent(visual, false);
-            tube.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.StethoscopeTube());
+            var tubeFilter = tube.AddComponent<MeshFilter>();
             tube.AddComponent<MeshRenderer>().sharedMaterial = m.Rubber;
-            Disc("Stem", visual, new Vector3(0f, 0f, -0.024f), 0.006f, 0.008f, m.Metal);
-            var ears = new GameObject("EarTubes");
-            ears.transform.SetParent(visual, false);
-            ears.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.StethoscopeEarTubes());
-            ears.AddComponent<MeshRenderer>().sharedMaterial = m.Metal;
 
             var ring = new GameObject("PulseRing");
             ring.transform.SetParent(root.transform, false);
@@ -161,7 +166,7 @@ namespace AuscultaVR.Editor
             var shadow = new GameObject("ContactShadow");
             shadow.transform.SetParent(visual, false);
             shadow.transform.localPosition = new Vector3(0f, 0f, -0.0015f);
-            shadow.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.018f, 0.034f, "ContactShadowRing"));
+            shadow.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProceduralMeshes.Ring(0.018f, 0.029f, "ContactShadowRing"));
             var shadowRenderer = shadow.AddComponent<MeshRenderer>();
             shadowRenderer.sharedMaterial = m.ContactShadow;
             shadowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -200,6 +205,9 @@ namespace AuscultaVR.Editor
             tip.AddComponent<StethoscopeTip>();
 
             var stethoscopeDriver = root.AddComponent<StethoscopeMouseDriver>();
+            var tubing = root.AddComponent<StethoscopeTubing>();
+            tubing.Configure(stethoscopeDriver, null, tubeFilter, headset.gameObject, shadow.transform);
+            tubeFilter.sharedMesh = SaveMesh(tubing.BuildRestMesh("StethoscopeTube"));
             root.AddComponent<ClinicianHandPresenter>().Configure(stethoscopeDriver, null, handObject, arm.transform, wrist);
             root.AddComponent<VisualPulseFeedback>().Configure(ring.transform);
             root.AddComponent<GamepadRumbleFeedback>();
@@ -209,16 +217,13 @@ namespace AuscultaVR.Editor
             return prefab;
         }
 
-        static void Disc(string discName, Transform parent, Vector3 position, float radius, float halfThickness, Material material)
+        static Transform Part(string partName, Transform parent, Mesh mesh, Material material)
         {
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disc.name = discName;
-            Object.DestroyImmediate(disc.GetComponent<Collider>());
-            disc.transform.SetParent(parent, false);
-            disc.transform.localPosition = position;
-            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            disc.transform.localScale = new Vector3(radius * 2f, halfThickness, radius * 2f);
-            disc.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var part = new GameObject(partName);
+            part.transform.SetParent(parent, false);
+            part.AddComponent<MeshFilter>().sharedMesh = SaveMesh(mesh);
+            part.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return part.transform;
         }
 
         static void PlaceInScene(Scene scene, SessionConfig session, List<InputActionReference> actions, PatientBuilder.Result patientResult,
@@ -271,8 +276,9 @@ namespace AuscultaVR.Editor
 
             var rest = new GameObject("StethoscopeRest").transform;
             rest.SetParent(content.transform, false);
-            rest.localPosition = new Vector3(0.28f, PatientBuilder.SeatHeight + 0.03f, -0.36f);
-            rest.localRotation = Quaternion.Euler(90f, 0f, -80f);
+            // Lies on its bell with the diaphragm up, the tubing running away from the patient.
+            rest.localPosition = new Vector3(0.36f, PatientBuilder.SeatHeight + RestAboveSeat, -0.14f);
+            rest.localRotation = Quaternion.AngleAxis(-12f, Vector3.up) * Quaternion.LookRotation(Vector3.up, Vector3.left);
 
             var stethoscope = (GameObject)PrefabUtility.InstantiatePrefab(stethoscopePrefab, content.transform);
             stethoscope.transform.SetPositionAndRotation(rest.position, rest.rotation);
@@ -293,6 +299,10 @@ namespace AuscultaVR.Editor
             clinicianHand.Configure(driver, camera, stethoscope.transform.Find("ClinicianHand").gameObject,
                 stethoscope.transform.Find("ClinicianArm"), stethoscope.transform.Find("Wrist"));
             PrefabUtility.RecordPrefabInstancePropertyModifications(clinicianHand);
+            var tubing = stethoscope.GetComponent<StethoscopeTubing>();
+            tubing.Configure(driver, camera, stethoscope.transform.Find("Visual/Tube").GetComponent<MeshFilter>(),
+                stethoscope.transform.Find("Visual/Headset").gameObject, stethoscope.transform.Find("Visual/ContactShadow"));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(tubing);
 
             var controllerObject = new GameObject("TrainerController");
             controllerObject.transform.SetParent(content.transform, false);
@@ -694,9 +704,11 @@ namespace AuscultaVR.Editor
                 Skirting = LitMaterial("Skirting", new Color(0.34f, 0.39f, 0.43f), 0.3f),
                 Warning = LitMaterial("SharpsBin", new Color(0.86f, 0.70f, 0.18f), 0.4f),
                 Glass = LitMaterial("TintedGlass", new Color(0.62f, 0.72f, 0.76f), 0.82f),
-                ContactShadow = MarkerMaterial("ContactShadow", new Color(0.02f, 0.03f, 0.05f, 0.34f)),
+                ContactShadow = MarkerMaterial("ContactShadow", new Color(0.02f, 0.03f, 0.05f, 0.2f)),
                 Paper = LitMaterial("CouchPaper", new Color(0.93f, 0.93f, 0.90f), 0.2f),
                 Metal = LitMaterial("Metal", new Color(0.70f, 0.72f, 0.75f), 0.62f, 0.8f),
+                Steel = LitMaterial("BrushedSteel", new Color(0.78f, 0.8f, 0.83f), 0.8f, 1f),
+                DiaphragmFilm = LitMaterial("DiaphragmFilm", new Color(0.6f, 0.63f, 0.66f), 0.5f),
                 Rubber = LitMaterial("Rubber", new Color(0.06f, 0.065f, 0.075f), 0.32f),
                 Plastic = LitMaterial("Plastic", new Color(0.84f, 0.86f, 0.87f), 0.38f),
                 Cabinet = LitMaterial("Cabinet", new Color(0.80f, 0.83f, 0.85f), 0.4f),

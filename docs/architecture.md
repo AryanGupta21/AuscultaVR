@@ -243,7 +243,7 @@ A blank participant code is a practice round and saves nothing. Sessions and fil
 |---|---|
 | Core | App state, scene loading, `TrainerController` |
 | Data | `ClipLabel`, `ClipEntry`, `AuscultationZoneSO`, `ClipLibrarySO`, `ClipPoolSO`, `SessionConfig` |
-| Interaction | `StethoscopeMouseDriver`, `StethoscopeTip`, `ZoneTrigger`, `ZoneContactTracker`, contact feedback |
+| Interaction | `StethoscopeMouseDriver`, `StethoscopeTip`, `StethoscopeTubing` and `TubeSweep` (visual only), `ZoneTrigger`, `ZoneContactTracker`, contact feedback |
 | Audio | `ZoneAudioPlayer`, `FlatListeningStage`, `IClipSelector`, `SeededClipSelector` |
 | Quiz | `QuizRound`, `ScoreKeeper`, `QuizBuilder`, `QuizController` |
 | Study | `SessionLogger`, `CsvWriter`, `ParticipantCode` |
