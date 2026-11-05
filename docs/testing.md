@@ -175,3 +175,6 @@ fixed; the first and third have tests, and the second was removed in favour of a
 | Medical review | NOT DONE | |
 | Frame rate | NOT VERIFIED | |
 
+## Milestone 9 validation (2026-11-06)
+
+See `docs/validation-report.md`: EditMode 146/146, PlayMode 54/54 twice, Python 97/97, data hashes unchanged, restrictions checked live in Play mode. Real mouse, listening, medical review and a built player are not verified.
