@@ -52,7 +52,7 @@ namespace AuscultaVR.Editor
         const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
         // The room's bright light washes out the pale stock skin; the iris texture is too red.
         // Above the middle of the ribs, so the head and shoulders stay in a close view.
-        const float OrbitAboveChest = 0.08f;
+        const float OrbitAboveChest = 0.03f;
         static readonly Color SkinTint = new Color(0.93f, 0.81f, 0.72f);
         static readonly Color EyeTint = new Color(0.74f, 0.86f, 0.86f);
         static readonly Color TrousersTint = new Color(0.42f, 0.47f, 0.58f);
@@ -98,6 +98,7 @@ namespace AuscultaVR.Editor
             EnsureFolder(MeshFolder);
             EnsureFolder(MaterialFolder);
             ConfigureCollisions(zoneLayer, tipLayer);
+            RenderQuality.Apply();
 
             var materials = CreateMaterials();
 
@@ -693,32 +694,52 @@ namespace AuscultaVR.Editor
                 PatientSurfaces = PatientSurfaces(),
                 Gown = GownMaterial(),
                 ClinicianSkin = ClinicianSkinMaterial(),
-                Coat = LitMaterial("CoatSleeve", new Color(0.7f, 0.73f, 0.76f), 0.15f),
+                Coat = LitMaterial("CoatSleeve", new Color(0.62f, 0.65f, 0.68f), 0.12f),
                 Bone = BoneMaterial("Bone", new Color(0.84f, 0.80f, 0.71f)),
                 Lung = LitMaterial("LungTissue", new Color(0.86f, 0.42f, 0.45f), 0.55f),
                 Airway = LitMaterial("Airway", new Color(0.84f, 0.72f, 0.66f), 0.45f),
                 Marker = MarkerMaterial("ZoneMarker", new Color(0.72f, 0.82f, 0.86f, 0.5f)),
                 Pulse = UnlitMaterial("ContactPulse", new Color(0.70f, 0.88f, 0.92f, 0.7f)),
-                Upholstery = LitMaterial("Upholstery", new Color(0.17f, 0.27f, 0.33f), 0.34f),
+                Upholstery = LitMaterial("Upholstery", new Color(0.16f, 0.26f, 0.32f), 0.42f),
                 Panel = LitMaterial("WallPanel", new Color(0.62f, 0.67f, 0.71f), 0.35f),
                 Skirting = LitMaterial("Skirting", new Color(0.34f, 0.39f, 0.43f), 0.3f),
                 Warning = LitMaterial("SharpsBin", new Color(0.86f, 0.70f, 0.18f), 0.4f),
                 Glass = LitMaterial("TintedGlass", new Color(0.62f, 0.72f, 0.76f), 0.82f),
                 ContactShadow = MarkerMaterial("ContactShadow", new Color(0.02f, 0.03f, 0.05f, 0.2f)),
-                Paper = LitMaterial("CouchPaper", new Color(0.8f, 0.8f, 0.77f), 0.15f),
+                Paper = LitMaterial("CouchPaper", new Color(0.72f, 0.72f, 0.7f), 0.15f),
                 Metal = LitMaterial("Metal", new Color(0.70f, 0.72f, 0.75f), 0.62f, 0.8f),
                 Steel = LitMaterial("BrushedSteel", new Color(0.78f, 0.8f, 0.83f), 0.8f, 1f),
                 DiaphragmFilm = LitMaterial("DiaphragmFilm", new Color(0.6f, 0.63f, 0.66f), 0.5f),
                 Rubber = LitMaterial("Rubber", new Color(0.06f, 0.065f, 0.075f), 0.32f),
                 Plastic = LitMaterial("Plastic", new Color(0.84f, 0.86f, 0.87f), 0.38f),
                 Cabinet = LitMaterial("Cabinet", new Color(0.80f, 0.83f, 0.85f), 0.4f),
-                Ceiling = LitMaterial("Ceiling", new Color(0.92f, 0.92f, 0.91f), 0.2f),
+                Ceiling = TexturedMaterial("Ceiling", "white_plaster_02", new Vector2(2f, 2f), new Color(0.93f, 0.93f, 0.92f), false),
                 Screen = LitMaterial("Screen", new Color(0.03f, 0.04f, 0.05f), 0.7f),
                 LampGlow = EmissiveMaterial("LampGlow", new Color(1f, 0.98f, 0.94f) * 1.6f),
                 Floor = TexturedMaterial("Floor", "terrazzo_tiles", new Vector2(3f, 3f), new Color(0.74f, 0.86f, 0.98f), true),
                 Wall = TexturedMaterial("Wall", "white_plaster_02", new Vector2(3f, 1.5f), new Color(0.90f, 0.93f, 0.93f), false),
             };
+            Relief(m.Upholstery, SurfaceTextures.Vinyl(), 12f, 0.6f);
+            Relief(m.Paper, SurfaceTextures.Paper(), 2f, 0.9f);
+            Relief(m.Coat, SurfaceTextures.Twill(), 3f, 0.7f);
+            Relief(m.Metal, SurfaceTextures.Brushed(), 2f, 0.25f);
+            Relief(m.Steel, SurfaceTextures.Brushed(), 1f, 0.2f);
+            m.Gown.SetTexture("_DetailNormalMap", SurfaceTextures.PlainWeave());
+            m.Gown.SetTextureScale("_DetailAlbedoMap", new Vector2(6f, 8f));
+            m.Gown.SetFloat("_DetailNormalMapScale", 0.8f);
+            m.Gown.EnableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(m.Gown);
             return m;
+        }
+
+        /// <summary>Fine relief from a generated normal map; these surfaces have no colour texture, so tiling only affects the relief.</summary>
+        static void Relief(Material material, Texture2D normal, float tiling, float strength)
+        {
+            material.SetTexture("_BumpMap", normal);
+            material.SetFloat("_BumpScale", strength);
+            material.SetTextureScale("_BaseMap", new Vector2(tiling, tiling));
+            material.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(material);
         }
 
         /// <summary>Surfaces by their names in the model. Skin takes the reveal shader; the face parts stay out of it.</summary>
@@ -964,7 +985,7 @@ namespace AuscultaVR.Editor
             controller.FindProperty("minDistance").floatValue = 0.6f;
             controller.FindProperty("startYaw").floatValue = 338f;
             controller.FindProperty("startPitch").floatValue = 12f;
-            controller.FindProperty("startDistance").floatValue = 1.4f;
+            controller.FindProperty("startDistance").floatValue = 1.5f;
             controller.FindProperty("smoothTime").floatValue = 0.2f;
             controller.FindProperty("viewFull").objectReferenceValue = Action(actions, "ViewFull");
             controller.ApplyModifiedProperties();

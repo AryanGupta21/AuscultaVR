@@ -141,26 +141,39 @@ namespace AuscultaVR.Editor
             Box("Glow", lamp, new Vector3(0f, -0.64f, 0f), new Vector3(0.28f, 0.008f, 0.28f), 0.003f, m.LampGlow);
         }
 
+        /// <summary>
+        /// Clinical lighting built from realtime lights: a broad soft key from the ceiling panel in
+        /// front of the patient, a cool fill from the far side, a rim from behind that separates the
+        /// body from the wall, and a faint warm bounce from the floor. Only the key casts shadows.
+        /// </summary>
         public static void Lights(Transform parent)
         {
-            var key = new GameObject("CeilingLight_Key").AddComponent<Light>();
-            key.transform.SetParent(parent, false);
-            key.type = LightType.Spot;
-            key.transform.SetPositionAndRotation(new Vector3(0.55f, 2.5f, 1.25f), Quaternion.LookRotation(new Vector3(-0.3f, -0.95f, -0.75f)));
-            key.spotAngle = 100f;
-            key.innerSpotAngle = 60f;
-            key.range = 6f;
-            key.intensity = 5f;
-            key.color = new Color(1f, 0.97f, 0.93f);
+            var key = Spot(parent, "CeilingLight_Key", new Vector3(0.35f, 2.6f, 1.1f), new Vector3(0f, 1.0f, -0.05f), 105f, 55f, 5.2f,
+                new Color(1f, 0.96f, 0.9f));
             key.shadows = LightShadows.Soft;
+            key.shadowResolution = UnityEngine.Rendering.LightShadowResolution.VeryHigh;
+            key.shadowStrength = 0.85f;
+            key.shadowBias = 0.02f;
+            key.shadowNormalBias = 0.25f;
+            key.shadowNearPlane = 0.2f;
 
             var fill = new GameObject("CeilingLight_Fill").AddComponent<Light>();
             fill.transform.SetParent(parent, false);
             fill.type = LightType.Point;
-            fill.transform.localPosition = new Vector3(-0.8f, 2.3f, -1.1f);
+            fill.transform.localPosition = new Vector3(-1.3f, 1.9f, 1.4f);
             fill.range = 5f;
-            fill.intensity = 3f;
-            fill.color = new Color(0.95f, 0.97f, 1f);
+            fill.intensity = 1.8f;
+            fill.color = new Color(0.9f, 0.95f, 1f);
+
+            Spot(parent, "RimLight", new Vector3(-0.5f, 2.3f, -1.6f), new Vector3(0f, 1.15f, 0f), 70f, 35f, 3.2f, new Color(0.95f, 0.97f, 1f));
+
+            var bounce = new GameObject("FloorBounce").AddComponent<Light>();
+            bounce.transform.SetParent(parent, false);
+            bounce.type = LightType.Point;
+            bounce.transform.localPosition = new Vector3(0.2f, 0.35f, 0.9f);
+            bounce.range = 2.2f;
+            bounce.intensity = 0.35f;
+            bounce.color = new Color(1f, 0.92f, 0.84f);
 
             var probe = new GameObject("RoomReflections").AddComponent<ReflectionProbe>();
             probe.transform.SetParent(parent, false);
@@ -170,29 +183,41 @@ namespace AuscultaVR.Editor
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            probe.resolution = 128;
+            probe.resolution = 256;
+            probe.hdr = true;
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.74f, 0.76f, 0.78f);
-            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.60f, 0.60f);
-            RenderSettings.ambientGroundColor = new Color(0.42f, 0.41f, 0.40f);
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.65f, 0.68f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.52f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.35f, 0.34f);
             RenderSettings.fog = false;
         }
 
-        /// <summary>Gentle tonemapping only; no bloom or other effects.</summary>
+        static Light Spot(Transform parent, string lightName, Vector3 position, Vector3 target, float angle, float inner, float intensity, Color colour)
+        {
+            var light = new GameObject(lightName).AddComponent<Light>();
+            light.transform.SetParent(parent, false);
+            light.type = LightType.Spot;
+            light.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position));
+            light.spotAngle = angle;
+            light.innerSpotAngle = inner;
+            light.range = 6f;
+            light.intensity = intensity;
+            light.color = colour;
+            return light;
+        }
+
+        /// <summary>The grading profile, refreshed on every build.</summary>
         public static void Volume(Transform parent, string profilePath)
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
             if (profile == null)
             {
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
-                var tonemapping = profile.Add<Tonemapping>(true);
-                tonemapping.mode.Override(TonemappingMode.Neutral);
                 AssetDatabase.CreateAsset(profile, profilePath);
-                foreach (var component in profile.components)
-                    AssetDatabase.AddObjectToAsset(component, profile);
             }
+            RenderQuality.Grade(profile);
             var go = new GameObject("PostProcessing");
             go.transform.SetParent(parent, false);
             var volume = go.AddComponent<UnityEngine.Rendering.Volume>();

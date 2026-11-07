@@ -148,6 +148,14 @@ namespace AuscultaVR.Editor
             var clothing = new GameObject("Clothing").transform;
             clothing.SetParent(parent, false);
             var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(GownPath).GetComponentInChildren<MeshFilter>().sharedMesh;
+            // The weave detail is a normal map, which needs tangents the imported drape lacks.
+            if (mesh.tangents.Length == 0)
+            {
+                mesh = Object.Instantiate(mesh);
+                mesh.name = "GownDrape";
+                mesh.RecalculateTangents();
+                mesh = TrainerContentBuilder.SaveMesh(mesh);
+            }
             var gown = new GameObject("Gown") { layer = bodyLayer };
             gown.transform.SetParent(clothing, false);
             gown.AddComponent<MeshFilter>().sharedMesh = mesh;

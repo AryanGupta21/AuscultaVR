@@ -27,7 +27,10 @@ RINGS, COLUMNS = 46, 150
 SKIRT_FRONT, SKIRT_BACK = 0.56, 0.5   # Over the lap, and long enough behind to rest on the seat.
 FOLD_RINGS, FOLD_LENGTH = 12, 0.11
 SKIRT_SIDE_TRIM = 0.24
-BACKREST_TRIM_X = 0.3    # Blender x; Unity -0.3, the patient's left side.
+BACKREST_SIDE_TRIM = 0.36
+MAX_EDGE = 0.035          # Longer edges are cloth the solver over-stretched into spikes.
+BACKREST_TRIM_X = 0.35   # Blender x; Unity -0.35, the patient's left side.
+FABRIC_THICKNESS = 0.0025
 SEAT_TOP = 0.503
 SEAT_MIN, SEAT_MAX = (-0.38, -0.57), (0.94, 0.17)    # Unity x, z.
 
@@ -99,7 +102,11 @@ def build_gown(centre, ring):
                 facing = (1.0 - math.sin(angle)) * 0.5    # 1 toward the patient's front, 0 behind.
                 # Short at the hips, or the sides reach the raised backrest and crumple against it.
                 side = math.cos(angle) ** 2
-                span = length if length is not None else (SKIRT_BACK + (SKIRT_FRONT - SKIRT_BACK) * facing) * (1.0 - SKIRT_SIDE_TRIM * side)
+                # Shorter still toward the backrest (Blender +x, the patient's left), so the skirt
+                # falls onto the seat beside the hip instead of resting on the backrest above it.
+                backrest = max(0.0, math.cos(angle)) ** 2
+                trim = SKIRT_SIDE_TRIM * side + BACKREST_SIDE_TRIM * backrest
+                span = length if length is not None else (SKIRT_BACK + (SKIRT_FRONT - SKIRT_BACK) * facing) * (1.0 - trim)
                 reach = radius + span * t + gather
                 vertices.append(centre + Vector((math.cos(angle) * reach, math.sin(angle) * reach, lift + rise * t)))
                 uvs.append((column / COLUMNS * 3.0, t * span / 0.5))
@@ -168,9 +175,13 @@ def trim_at_backrest(gown):
     """Fabric pressed against the raised backrest crumples into strips, so end it just before there."""
     edit = bmesh.new()
     edit.from_mesh(gown.data)
-    edit.verts.ensure_lookup_table()
-    world = gown.matrix_world
-    bmesh.ops.delete(edit, geom=[v for v in edit.verts if (world @ v.co).x > BACKREST_TRIM_X], context="VERTS")
+    # A plane cut leaves a straight hem; deleting whole vertices would leave a sawtooth.
+    bmesh.ops.bisect_plane(edit, geom=edit.verts[:] + edit.edges[:] + edit.faces[:], dist=1e-5,
+                           plane_co=(BACKREST_TRIM_X, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0), clear_outer=True)
+    stretched = [f for f in edit.faces if any(e.calc_length() > MAX_EDGE for e in f.edges)]
+    bmesh.ops.delete(edit, geom=stretched, context="FACES")
+    bmesh.ops.delete(edit, geom=[v for v in edit.verts if not v.link_faces], context="VERTS")
+    print("REMOVED STRETCHED FACES", len(stretched))
     edit.to_mesh(gown.data)
     edit.free()
 
@@ -179,10 +190,19 @@ def finish(gown):
     """Smooth stray solver noise, and leave one object with no pin group."""
     smooth = gown.modifiers.new("Smooth", "SMOOTH")
     smooth.factor = 0.5
-    smooth.iterations = 4
+    smooth.iterations = 6
     bpy.ops.object.modifier_apply(modifier=smooth.name)
     gown.vertex_groups.clear()
     trim_at_backrest(gown)
+    # Real fabric has thickness; a single sheet shows its edges as ragged lines.
+    bpy.context.view_layer.objects.active = gown
+    solid = gown.modifiers.new("Thickness", "SOLIDIFY")
+    solid.thickness = FABRIC_THICKNESS
+    solid.offset = 1.0
+    # Even offset spikes out at sharp folds; clamping keeps the shell within the fold.
+    solid.use_even_offset = False
+    solid.thickness_clamp = 1.0
+    bpy.ops.object.modifier_apply(modifier=solid.name)
     bounds = [gown.matrix_world @ Vector(c) for c in gown.bound_box]
     print("GOWN Z", min(c.z for c in bounds), max(c.z for c in bounds), "VERTS", len(gown.data.vertices))
     bpy.ops.object.select_all(action="DESELECT")

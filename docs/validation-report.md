@@ -86,3 +86,7 @@ approximation and a highlight is not the proven origin of a recorded sound.
 
 `docs/screenshots/polish-final.png` (default view), `final-back.png`, `final-anatomy.png`,
 `final-training.png`, `final-audio-only.png`, `polish-hand.png`, `polish-gown-back.png`.
+
+## Re-check after production lighting and textures (2026-11-07)
+
+EditMode 146/146, PlayMode 54/54, Python 97/97; clips `f909135a…`, manifest `eb9402ae…`, split `5cdf8184…` unchanged; tubing clears body, gown and couch at all seven zones from three angles; audio-only scene restored to its committed file; no console errors in Play mode. Render settings changed in `PC_RPAsset` and `PC_Renderer` (shadow atlas, HDR grading, AO); these do not touch audio, input or the study.

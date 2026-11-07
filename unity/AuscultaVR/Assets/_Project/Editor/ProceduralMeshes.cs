@@ -90,9 +90,22 @@ namespace AuscultaVR.Editor
                 new Vector3(0.11f, -0.03f, 0.62f), new Vector3(0.3f, -0.08f, 1.5f), new Vector3(0.7f, -0.2f, 4f),
             };
             var radii = new[] { 0.034f, 0.036f, 0.0345f, 0.038f, 0.036f, 0.04f, 0.038f, 0.043f, 0.046f, 0.048f };
-            var mesh = Tube(path, radii);
+            var mesh = Tube(path, radii, SleeveFolds, 14);
             mesh.name = "CoatSleeve";
             return mesh;
+        }
+
+        /// <summary>
+        /// Fabric bunched above the cuff: soft rings that lean round the arm, fading out by the
+        /// elbow, with long shallow creases beyond. Shape only; no cloth is simulated.
+        /// </summary>
+        static float SleeveFolds(float metres, float angle)
+        {
+            float bunched = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.42f, metres));
+            float ring = Mathf.Sin(metres * 2f * Mathf.PI / 0.05f + 1.3f * Mathf.Sin(angle + metres * 9f));
+            float folds = Mathf.Pow(Mathf.Max(0f, ring), 2f) * 0.09f * bunched;
+            float creases = 0.025f * Mathf.Sin(angle * 3f + metres * 7f) + 0.015f * Mathf.Sin(angle * 5f - metres * 13f);
+            return folds + creases;
         }
 
         /// <summary>The turned-back cuff at the wrist.</summary>
@@ -108,6 +121,7 @@ namespace AuscultaVR.Editor
         {
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
             var triangles = new List<int>();
             var half = size * 0.5f;
             var inner = half - Vector3.one * radius;
@@ -130,8 +144,11 @@ namespace AuscultaVR.Editor
                             var core = new Vector3(Mathf.Clamp(onBox.x, -inner.x, inner.x),
                                 Mathf.Clamp(onBox.y, -inner.y, inner.y), Mathf.Clamp(onBox.z, -inner.z, inner.z));
                             var normal = (onBox - core).normalized;
-                            vertices.Add(core + normal * radius);
+                            var vertex = core + normal * radius;
+                            vertices.Add(vertex);
                             normals.Add(normal);
+                            // Metres along the face, so a texture keeps the same scale on every part.
+                            uvs.Add(new Vector2(Vector3.Dot(vertex, u), Vector3.Dot(vertex, v)));
                         }
                     }
                     for (int y = 0; y < cells; y++)
@@ -149,7 +166,9 @@ namespace AuscultaVR.Editor
             var mesh = new Mesh { name = meshName };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -220,29 +239,27 @@ namespace AuscultaVR.Editor
                 }
                 rings.Add(ring);
             }
-            var mesh = Loft(rings, meshName);
             // Loft's winding faces outward for rings stepping toward -Z; flip for the other sense.
-            if (profile[profile.Length - 1].y > profile[0].y)
-            {
-                var triangles = mesh.triangles;
-                System.Array.Reverse(triangles);
-                mesh.triangles = triangles;
-                mesh.RecalculateNormals();
-            }
-            return mesh;
+            return Loft(rings, meshName, profile[profile.Length - 1].y > profile[0].y);
         }
 
         /// <summary>Sweeps a circle along a spline, with rounded ends.</summary>
-        static Mesh Tube(Vector3[] path, float[] radii)
+        static Mesh Tube(Vector3[] path, float[] radii) => Tube(path, radii, null, SamplesPerSegment);
+
+        /// <summary>
+        /// As above; wrinkle, given metres from the start and the angle round the tube, returns a
+        /// fraction to add to the radius.
+        /// </summary>
+        static Mesh Tube(Vector3[] path, float[] radii, System.Func<float, float, float> wrinkle, int samplesPerSegment)
         {
             var centres = new List<Vector3>();
             var sizes = new List<float>();
             int last = path.Length - 1;
             for (int i = 0; i < last; i++)
             {
-                for (int s = 0; s < SamplesPerSegment; s++)
+                for (int s = 0; s < samplesPerSegment; s++)
                 {
-                    float t = s / (float)SamplesPerSegment;
+                    float t = s / (float)samplesPerSegment;
                     centres.Add(Spline(path, i, t));
                     sizes.Add(Mathf.Lerp(radii[i], radii[i + 1], t));
                 }
@@ -255,11 +272,14 @@ namespace AuscultaVR.Editor
             if (u == Vector3.zero) u = Vector3.up;
 
             AddEnd(rings, centres[0], (centres[0] - centres[1]).normalized, sizes[0], ref u, true);
+            float along = 0f;
             for (int i = 0; i < centres.Count; i++)
             {
+                if (i > 0) along += Vector3.Distance(centres[i], centres[i - 1]);
                 var tangent = (centres[Mathf.Min(i + 1, centres.Count - 1)] - centres[Mathf.Max(i - 1, 0)]).normalized;
                 u = Vector3.ProjectOnPlane(u, tangent).normalized;
-                rings.Add(Circle(centres[i], tangent, u, sizes[i]));
+                float at = along;
+                rings.Add(Circle(centres[i], tangent, u, sizes[i], wrinkle == null ? null : (System.Func<float, float>)(angle => wrinkle(at, angle))));
             }
             int end = centres.Count - 1;
             AddEnd(rings, centres[end], (centres[end] - centres[end - 1]).normalized, sizes[end], ref u, false);
@@ -278,54 +298,91 @@ namespace AuscultaVR.Editor
             }
         }
 
-        static Vector3[] Circle(Vector3 centre, Vector3 tangent, Vector3 u, float radius)
+        static Vector3[] Circle(Vector3 centre, Vector3 tangent, Vector3 u, float radius, System.Func<float, float> wrinkle = null)
         {
             var v = Vector3.Cross(u, tangent);
             var ring = new Vector3[TubeSides];
             for (int i = 0; i < TubeSides; i++)
             {
                 float t = i * Mathf.PI * 2f / TubeSides;
-                ring[i] = centre + (u * Mathf.Cos(t) + v * Mathf.Sin(t)) * radius;
+                float r = wrinkle == null ? radius : radius * (1f + wrinkle(t));
+                ring[i] = centre + (u * Mathf.Cos(t) + v * Mathf.Sin(t)) * r;
             }
             return ring;
         }
 
-        /// <summary>Joins rings of equal size into a closed surface, outward-facing.</summary>
-        static Mesh Loft(List<Vector3[]> rings, string meshName)
+        /// <summary>
+        /// Joins rings of equal size into a closed surface, outward-facing. Each ring repeats its first
+        /// point at the end, so U can run 0 to 1 around without a stretched strip; V runs along the
+        /// length in units of the mean circumference, so a texture keeps its proportions.
+        /// </summary>
+        static Mesh Loft(List<Vector3[]> rings, string meshName, bool flip = false)
         {
-            int sides = rings[0].Length;
+            int sides = rings[0].Length, columns = sides + 1;
             var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
             var triangles = new List<int>();
+            float circumference = 0f;
             foreach (var ring in rings)
-                vertices.AddRange(ring);
+                for (int i = 0; i < sides; i++)
+                    circumference += Vector3.Distance(ring[i], ring[(i + 1) % sides]);
+            circumference = Mathf.Max(circumference / rings.Count, 1e-4f);
+
+            float along = 0f;
+            for (int j = 0; j < rings.Count; j++)
+            {
+                if (j > 0) along += Vector3.Distance(Average(rings[j]), Average(rings[j - 1]));
+                for (int i = 0; i <= sides; i++)
+                {
+                    vertices.Add(rings[j][i % sides]);
+                    uvs.Add(new Vector2(i / (float)sides, along / circumference));
+                }
+            }
 
             for (int j = 0; j < rings.Count - 1; j++)
             {
                 for (int i = 0; i < sides; i++)
                 {
-                    int next = (i + 1) % sides;
-                    int a = j * sides + i, b = j * sides + next;
-                    int c = (j + 1) * sides + i, d = (j + 1) * sides + next;
+                    int a = j * columns + i, b = a + 1;
+                    int c = a + columns, d = c + 1;
                     triangles.AddRange(new[] { a, c, d, a, d, b });
                 }
             }
 
             int bottom = vertices.Count;
             vertices.Add(Average(rings[0]));
+            uvs.Add(new Vector2(0.5f, 0f));
             int top = vertices.Count;
             vertices.Add(Average(rings[rings.Count - 1]));
-            int topStart = (rings.Count - 1) * sides;
+            uvs.Add(new Vector2(0.5f, along / circumference));
+            int topStart = (rings.Count - 1) * columns;
             for (int i = 0; i < sides; i++)
             {
-                int next = (i + 1) % sides;
-                triangles.AddRange(new[] { bottom, i, next });
-                triangles.AddRange(new[] { top, topStart + next, topStart + i });
+                triangles.AddRange(new[] { bottom, i, i + 1 });
+                triangles.AddRange(new[] { top, topStart + i + 1, topStart + i });
             }
 
+            if (flip) triangles.Reverse();
             var mesh = new Mesh { name = meshName };
             mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            // The seam's duplicate points would otherwise shade as a visible line.
+            var normals = mesh.normals;
+            var tangents = mesh.tangents;
+            for (int j = 0; j < rings.Count; j++)
+            {
+                int first = j * columns, last = first + sides;
+                var n = (normals[first] + normals[last]).normalized;
+                normals[first] = normals[last] = n;
+                var t = (Vector3)(tangents[first] + tangents[last]);
+                t = Vector3.ProjectOnPlane(t, n).normalized;
+                tangents[first] = tangents[last] = new Vector4(t.x, t.y, t.z, tangents[first].w);
+            }
+            mesh.normals = normals;
+            mesh.tangents = tangents;
             mesh.RecalculateBounds();
             return mesh;
         }
