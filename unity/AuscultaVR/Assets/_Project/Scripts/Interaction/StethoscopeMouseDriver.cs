@@ -19,12 +19,21 @@ namespace AuscultaVR.Interaction
         [SerializeField, Min(0f)] float maxRayDistance = 10f;
         [Tooltip("Optional panel; a press that starts over it does not place the stethoscope.")]
         [SerializeField] RectTransform uiBlocker;
+        [Tooltip("Seconds to settle on a new point on the skin.")]
+        [SerializeField, Min(0f)] float followSeconds = 0.035f;
 
         bool pressBlocked;
         bool wasPressed;
+        Vector3 followVelocity;
 
         /// <summary>True while the chest-piece is on the body.</summary>
         public bool IsPlaced { get; private set; }
+
+        /// <summary>True while the pointer is over the body with nothing pressed.</summary>
+        public bool IsHovering { get; private set; }
+
+        /// <summary>The point on the body under the pointer.</summary>
+        public Vector3 HoverPoint { get; private set; }
 
         void OnEnable()
         {
@@ -40,7 +49,9 @@ namespace AuscultaVR.Interaction
 
         void Update()
         {
+            bool wasPlaced = IsPlaced;
             IsPlaced = false;
+            IsHovering = false;
             var pointer = point.action.ReadValue<Vector2>();
             bool pressed = place.action.IsPressed();
             if (pressed && !wasPressed)
@@ -54,8 +65,29 @@ namespace AuscultaVR.Interaction
                 IsPlaced = Physics.Raycast(ray, out var hit, maxRayDistance, bodyLayers, QueryTriggerInteraction.Ignore);
                 if (IsPlaced)
                 {
-                    transform.SetPositionAndRotation(hit.point, SurfaceRotation(hit.normal, viewCamera.transform.up));
+                    var rotation = SurfaceRotation(hit.normal, viewCamera.transform.up);
+                    if (wasPlaced)
+                    {
+                        // The surface normal jumps between triangles, so ease both to avoid jitter.
+                        float blend = followSeconds > 0f ? 1f - Mathf.Exp(-Time.unscaledDeltaTime / followSeconds) : 1f;
+                        var position = Vector3.SmoothDamp(transform.position, hit.point, ref followVelocity, followSeconds, Mathf.Infinity, Time.unscaledDeltaTime);
+                        transform.SetPositionAndRotation(position, Quaternion.Slerp(transform.rotation, rotation, blend));
+                    }
+                    else
+                    {
+                        followVelocity = Vector3.zero;
+                        transform.SetPositionAndRotation(hit.point, rotation);
+                    }
                     return;
+                }
+            }
+            else if (!pressed)
+            {
+                var ray = viewCamera.ScreenPointToRay(pointer);
+                if (Physics.Raycast(ray, out var hover, maxRayDistance, bodyLayers, QueryTriggerInteraction.Ignore))
+                {
+                    IsHovering = true;
+                    HoverPoint = hover.point;
                 }
             }
             transform.SetPositionAndRotation(rest.position, rest.rotation);

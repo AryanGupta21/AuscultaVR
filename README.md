@@ -63,7 +63,7 @@ Details, mappings and the manifest schema: `docs/dataset-and-audio.md`.
 2. Open `Assets/_Project/Scenes/Bootstrap.unity` and press Play. It loads the `Trainer` scene.
 3. Controls: hold left mouse on the body to listen, right-drag to orbit, scroll to zoom,
    1/2/3/4 for front/back/patient-left/patient-right, R to reset the view, Z to show or hide zones,
-   N for a new patient. Use headphones. The side panel starts a session; **Audio-only sessions**
+   N for a new patient. Press **A** in free listening to cycle the anatomy views. Use headphones. The side panel starts a session; **Audio-only sessions**
    opens the baseline and the pre-tests and post-tests.
 4. Type a participant code such as `P001` to save a session, or leave it blank to practise. Session
    files and their format: `docs/study-protocol.md`. Check them with:

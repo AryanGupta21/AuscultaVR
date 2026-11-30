@@ -9,8 +9,8 @@ namespace AuscultaVR.UI
     /// <summary>Flat quiz panel. Shows what it is told and reports clicks; holds no quiz rules.</summary>
     public sealed class QuizPanel : MonoBehaviour
     {
-        static readonly Color Normal = new Color(0.20f, 0.27f, 0.32f);
-        static readonly Color Selected = new Color(0.05f, 0.55f, 0.52f);
+        static readonly Color Normal = new Color(0.16f, 0.23f, 0.31f);
+        static readonly Color Selected = new Color(0.14f, 0.50f, 0.60f);
 
         [SerializeField] Text title;
         [SerializeField] Text body;
@@ -140,7 +140,10 @@ namespace AuscultaVR.UI
 
         static void Paint(Button button, bool chosen)
         {
-            ((Image)button.targetGraphic).color = chosen ? Selected : Normal;
+            var colors = button.colors;
+            colors.normalColor = chosen ? Selected : Normal;
+            colors.selectedColor = colors.normalColor;
+            button.colors = colors;
         }
 
         static string Name(ClipLabel label) => label == ClipLabel.Both ? "Both crackle and wheeze" : label.ToString();

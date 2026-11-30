@@ -156,6 +156,17 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
+        public IEnumerator LoopingClipKeepsPlayingWhileInContact()
+        {
+            yield return Touch(zoneB);
+            yield return new WaitForSecondsRealtime(1.3f);
+
+            Assert.IsNotNull(player.ActiveSource, "one second clip must loop");
+            Assert.IsTrue(player.ActiveSource.isPlaying);
+            Assert.Greater(player.ActiveSource.volume, 0.9f);
+        }
+
+        [UnityTest]
         public IEnumerator LeavingFadesTheClipOut()
         {
             yield return Touch(zoneB);

@@ -149,10 +149,9 @@ TrainerController ──► ZoneContactTracker ──► ContactStarted/Ended
        └─ ContactLabel, events for the Phase 5 logger
 ```
 
-**Patient.** Generated in Unity, no external assets: `ProceduralMeshes` lofts the body and head
-through cross-sections and sweeps the limbs along splines. The patient sits upright on the couch
-edge so the back can be reached from all sides (this replaces the brief's "lying on a bed").
-It is a faceless mannequin, not an anatomical model. **AuscultaVR → Build Trainer Content**
+**Patient.** `PatientBuilder` adds the separate gown mesh and poses the MakeHuman body seated on the couch edge and bakes it to a
+static mesh, then fits rib cage and lungs inside. Sources: `third_party/SOURCES.md`. Details and
+limits: `docs/visual-transformation-plan.md`. **AuscultaVR → Build Trainer Content**
 (`TrainerContentBuilder`) regenerates meshes, materials, prefabs and the scene content, and can be
 re-run; it replaces what it made. Zones are found by raycasting onto the body mesh; marker rings
 are projected onto the skin.
@@ -244,7 +243,7 @@ A blank participant code is a practice round and saves nothing. Sessions and fil
 |---|---|
 | Core | App state, scene loading, `TrainerController` |
 | Data | `ClipLabel`, `ClipEntry`, `AuscultationZoneSO`, `ClipLibrarySO`, `ClipPoolSO`, `SessionConfig` |
-| Interaction | `StethoscopeMouseDriver`, `StethoscopeTip`, `ZoneTrigger`, `ZoneContactTracker`, contact feedback |
+| Interaction | `StethoscopeMouseDriver`, `StethoscopeTip`, `StethoscopeTubing` and `TubeSweep` (visual only), `ZoneTrigger`, `ZoneContactTracker`, contact feedback |
 | Audio | `ZoneAudioPlayer`, `FlatListeningStage`, `IClipSelector`, `SeededClipSelector` |
 | Quiz | `QuizRound`, `ScoreKeeper`, `QuizBuilder`, `QuizController` |
 | Study | `SessionLogger`, `CsvWriter`, `ParticipantCode` |

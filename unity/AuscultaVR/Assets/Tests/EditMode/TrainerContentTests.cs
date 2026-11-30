@@ -87,5 +87,23 @@ namespace AuscultaVR.Tests
             CollectionAssert.Contains(config.Validate(), "contact times cannot be negative");
             Object.DestroyImmediate(config);
         }
+
+        // Every rounded box was once inside out: only its underside drew, with no direct light on it.
+        [Test]
+        public void GeneratedBoxesFaceOutward()
+        {
+            var mesh = UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Art/Meshes/CouchPaper.asset");
+            Assert.IsNotNull(mesh);
+            var vertices = mesh.vertices;
+            var normals = mesh.normals;
+            var triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                var face = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                if (face.sqrMagnitude < 1e-16f) continue;
+                Assert.That(Vector3.Dot(face, normals[a] + normals[b] + normals[c]), Is.GreaterThan(0f));
+            }
+        }
     }
 }

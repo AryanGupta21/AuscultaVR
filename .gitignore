@@ -50,3 +50,6 @@ unity/AuscultaVR/Assets/_Project/ScriptableObjects/Clips.meta
 # left behind only if an importer test is interrupted
 unity/AuscultaVR/Assets/_ImporterTestTemp/
 unity/AuscultaVR/Assets/_ImporterTestTemp.meta
+
+# Original third-party downloads, kept unmodified; sources in third_party/SOURCES.md
+third_party/originals/

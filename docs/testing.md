@@ -44,8 +44,8 @@ closed: `unity test unity/AuscultaVR --mode EditMode` (and `--mode PlayMode`).
 
 | Assembly | Tests |
 |---|---|
-| EditMode (142) | `AppStateTests` — start state, valid path, rejected transitions, event only on success, asset reset; `OrbitCameraMathTests` — offsets for yaw 0/90/180 and pitch 90, offset length, clamps, yaw wrap, preset yaws; `SceneCatalogTests` — catalog scenes in build settings, Bootstrap first; `ClipLabelTests` — round trip, manifest order, unknown strings rejected; `ManifestValidatorTests` — valid manifest, null, schema version, label list, unknown label/position, duplicate id, non-bare file names, `audio_root` with a path, label word in id, stereo / missing audio block, bad source window, missing WAV, position without clips (warning), parsing manifest-shaped JSON with extra fields; `ManifestImporterTests` — runs the real importer on synthetic WAVs in `Temp/` and a temporary `Assets/_ImporterTestTemp` folder (both removed): creates clips/zones/library and saves them to disk, re-import creates nothing, authored fields survive an update, dropped clip becomes stale and recovers, invalid manifest or missing WAV writes nothing, missing manifest message, duration mismatch reported, audio import settings, duplicate ids abort; `ClipLibraryTests` — zone/label queries, excluded and stale clips unusable, missing audio invalid, lookups, `SessionConfig` validation; `ZoneContactTrackerTests` — settle, sweep, exit, A→B, re-entry grace, overlap; `SeededClipSelectorTests` — reproducible order, shuffled coverage, no immediate repeat, per-zone independence, empty and shrinking pools; `TrainerContentTests` — layer matrix, one trigger per zone asset, no overlapping zones, tip is a kinematic trigger child; `QuizLogicTests` — per-label scoring, answering without listening, repeated submit and next, finishing, play limit, label balance, seed, no repeated clips or subjects, position spread, short and empty pools; `StudyLoggingTests` — code format, CSV escaping, file contents, no overwriting, rows flushed, unwritable folder; `StudyContentTests` — real pools share no subject, each session's pool and feedback rule, pools can fill a balanced round, tests audio-only, training conditions differ only in presentation; importer pool tests |
-| PlayMode (34) | `BootstrapFlowTests` — Bootstrap loads Trainer and state reaches Ready; Trainer has exactly one AudioListener, on the orbit camera; `TrainerRigTests` — real physics with synthetic clips: settle, 3D settings and position, fade-out, zone switch, rapid transitions, empty zone, sticky clip and new patient, excluded/stale clips, one feedback pulse per contact, disabling the tip; `TrainerSceneTests` — real scene and clips: every zone reachable from its preset view, every zone plays its own clip, simulated mouse places and lifts the chest-piece, a press over the panel does not place it, panel drives a round and hides the answer; `QuizFlowTests` — full scored round, only the target zone sounds, single play without loop, replay limit, lifting early still counts, answering without listening, one play when starting on the target, submit stops playback, cancel and disable clean up; `SessionFlowTests` — both conditions write comparable files, flat audio with the same limit, cancelled sessions, practice saves nothing, bad code refused, pool respected, audio-only scene hides position; stethoscope works after visiting the audio-only scene |
+| EditMode (146) | `AppStateTests` — start state, valid path, rejected transitions, event only on success, asset reset; `OrbitCameraMathTests` — offsets for yaw 0/90/180 and pitch 90, offset length, clamps, yaw wrap, preset yaws; `SceneCatalogTests` — catalog scenes in build settings, Bootstrap first; `ClipLabelTests` — round trip, manifest order, unknown strings rejected; `ManifestValidatorTests` — valid manifest, null, schema version, label list, unknown label/position, duplicate id, non-bare file names, `audio_root` with a path, label word in id, stereo / missing audio block, bad source window, missing WAV, position without clips (warning), parsing manifest-shaped JSON with extra fields; `ManifestImporterTests` — runs the real importer on synthetic WAVs in `Temp/` and a temporary `Assets/_ImporterTestTemp` folder (both removed): creates clips/zones/library and saves them to disk, re-import creates nothing, authored fields survive an update, dropped clip becomes stale and recovers, invalid manifest or missing WAV writes nothing, missing manifest message, duration mismatch reported, audio import settings, duplicate ids abort; `ClipLibraryTests` — zone/label queries, excluded and stale clips unusable, missing audio invalid, lookups, `SessionConfig` validation; `ZoneContactTrackerTests` — settle, sweep, exit, A→B, re-entry grace, overlap; `SeededClipSelectorTests` — reproducible order, shuffled coverage, no immediate repeat, per-zone independence, empty and shrinking pools; `TrainerContentTests` — layer matrix, one trigger per zone asset, no overlapping zones, tip is a kinematic trigger child; `QuizLogicTests` — per-label scoring, answering without listening, repeated submit and next, finishing, play limit, label balance, seed, no repeated clips or subjects, position spread, short and empty pools; `StudyLoggingTests` — code format, CSV escaping, file contents, no overwriting, rows flushed, unwritable folder; `StudyContentTests` — real pools share no subject, each session's pool and feedback rule, pools can fill a balanced round, tests audio-only, training conditions differ only in presentation; importer pool tests |
+| PlayMode (54) | `BootstrapFlowTests` — Bootstrap loads Trainer and state reaches Ready; Trainer has exactly one AudioListener, on the orbit camera; `TrainerRigTests` — real physics with synthetic clips: settle, 3D settings and position, fade-out, zone switch, rapid transitions, empty zone, sticky clip and new patient, excluded/stale clips, one feedback pulse per contact, disabling the tip; `TrainerSceneTests` — real scene and clips: every zone reachable from its preset view, every zone plays its own clip, simulated mouse places and lifts the chest-piece, tubing follows it and returns to rest, a press over the panel does not place it, panel drives a round and hides the answer; `QuizFlowTests` — full scored round, only the target zone sounds, single play without loop, replay limit, lifting early still counts, answering without listening, one play when starting on the target, submit stops playback, cancel and disable clean up; `SessionFlowTests` — both conditions write comparable files, flat audio with the same limit, cancelled sessions, practice saves nothing, bad code refused, pool respected, audio-only scene hides position; stethoscope works after visiting the audio-only scene; `AnatomyVisibilityTests` — internals hidden at start, open only in free listening, close when a session starts, cannot open during one, contact highlights only the mapped lobe and clears, waveform hidden for unanswered questions, audio-only scene has neither; a looping clip keeps playing |
 
 ## Phase 1 acceptance results (2026-10-28)
 
@@ -127,3 +127,54 @@ pointers are disabled during those tests: a moved mouse would otherwise take ove
 The intermittent failure did not recur after real pointers were disabled during the tests, and the
 real mouse is the likely cause but was not proven. A new test covers returning from the audio-only
 scene, which was the other suspect.
+
+**Resolved 2026-11-01.** The failure came back, and diagnostics showed the `Point` action reading the
+real mouse: a Vector2 action follows the largest value among its bound devices, and a disabled mouse
+keeps its last position. Results therefore depended on where the cursor was. It is a test fault: the
+app has one mouse. Clearing the position and limiting the input asset's devices did not work; scene
+tests now remove real pointers for each test and add them back afterwards. `AnatomyVisibilityTests`
+needed the same, because a real cursor resting over a zone counted as hovering it.
+
+## Visual transformation results (2026-10-31)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Compilation | PASS | no compile errors |
+| EditMode tests | PASS | 142/142 |
+| PlayMode tests | PASS | 43/43, final run |
+| Python tests | PASS | 94 passed |
+| Dataset unchanged | PASS | SHA-256 of manifest, split and all 55 WAVs match the baseline |
+| Research code unchanged | PASS | no git differences in `tools/`, Quiz, Study, pools, session configs or zone assets since `99c60d6` |
+| Live scene (Editor) | PASS | Play from Bootstrap via MCP, stethoscope placed by script: reveal, highlight, caption and waveform seen in screenshots from front and back |
+| No network code | PASS | no web classes or URLs in runtime scripts |
+| Real mouse and hearing | NOT VERIFIED | needs a person |
+| Each zone on the new body | NOT VERIFIED | needs a person; automated reach and clip checks pass |
+| Medical review of anatomy | NOT DONE | needs a clinician or the guide |
+| Frame rate | NOT VERIFIED | the Editor throttled while unfocused |
+
+Live checks found three bugs the tests had missed: a clip could end on its first frame, the lung
+material lost its emission keyword, and a highlight threw errors when the scene unloaded. All are
+fixed; the first and third have tests, and the second was removed in favour of a colour tint.
+
+## Visual refinement results (2026-10-31)
+
+| Check | Status | Evidence |
+|---|---|---|
+| EditMode tests | PASS | 142/142 |
+| PlayMode tests | PASS | 49/49; new: control guide hides anatomy in sessions, plain markers in sessions, completed state, panel inside the window, patient centred left of the panel, every zone reachable through the real camera |
+| Python tests and manifest validator | PASS | 94 passed; `validate_dataset.py` OK |
+| Dataset unchanged | PASS | SHA-256 matches the baseline |
+| Research code unchanged | PASS | no git differences in `tools/`, Quiz, Study, pools, session configs or zone assets since `99c60d6` |
+| Patient on couch | PASS | lowest seat point 6 mm into the cushion |
+| Skeleton inside body | PASS | shoulder blade 2 cm inside the back skin, after a poke-through was seen and fixed |
+| Framing | PASS | head to seat about 70% of viewport height at the start view (screenshots) |
+| Panel at other sizes | PASS | seen at 800x600 and 1920x1080 in Play mode; other sizes rely on Expand scaling |
+| Reveal off in sessions | PASS | automated, and A pressed by script mid-session had no effect |
+| Audio-only scene | PASS | no patient, reveal 0, panel inside the window |
+| Real mouse, hearing, each zone | NOT VERIFIED | needs a person |
+| Medical review | NOT DONE | |
+| Frame rate | NOT VERIFIED | |
+
+## Milestone 9 validation (2026-11-06)
+
+See `docs/validation-report.md`: EditMode 146/146, PlayMode 54/54 twice, Python 97/97, data hashes unchanged, restrictions checked live in Play mode. Real mouse, listening, medical review and a built player are not verified.

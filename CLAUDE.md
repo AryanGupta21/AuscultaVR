@@ -2,7 +2,7 @@
 
 ## 0. Current State and Decisions (overrides the sections below where they conflict)
 
-Updated 2026-10-31.
+Updated 2026-11-01.
 
 | # | Decision |
 |---|---|
@@ -11,17 +11,20 @@ Updated 2026-10-31.
 | D3 | Windows with >0.1 % clipped samples are excluded and listed in `exclusions.csv`. Noisy-but-unclipped audio is kept. |
 | D4 | Subset: 2 clips per position × label, AKG C417L preferred, distinct subjects per cell (55 clips; trachea × both has 1). |
 | D5 | Clips reach Unity only through the Phase 2 ManifestImporter. |
-| D6 | **No git commits for now** (the folder is not a git repository). Suggest commit messages only. |
+| D6 | Commit checkpoints on the `visual-transformation` branch after each major milestone. **Do not push**, and do not add a Claude co-author line. |
 | D7 | Official split and diagnosis files are in `data/raw/icbhi_metadata/`. |
-| D8 | The patient is generated in Unity (no external model) and sits upright on the couch edge, not lying down, so the back is reachable. Regenerate with AuscultaVR → Build Trainer Content. |
+| D8 | The patient is a third-party model posed and baked in Unity (`third_party/SOURCES.md`) and sits upright on the couch edge, not lying down, so the back is reachable. Regenerate with AuscultaVR → Build Trainer Content. |
 | D9 | On desktop, "haptics" is a visual pulse plus gamepad rumble when one is connected. A zone keeps its clip until N (new patient). |
 | D10 | Quiz panel is screen-space for now. A quiz play counts when the clip starts, so lifting early still uses it; answers are open at once and listening is not required. |
+| D13 | Patient is a slim MakeHuman body (adopted 2026-11-01), seated, with a separate Blender-draped gown lowered to the waist so all seven zones stay on skin; pending Dr Soumya's review of the presentation. |
+| D12 | Visual transformation (2026-10-31): X-ray reveal, lobe highlighting and anatomical labels only in Free Listening and a separate anatomy mode, **off** in Training (3D), tests and audio-only sessions. Waveforms hidden during unanswered questions and tests. Anatomy is an educational approximation until medically reviewed; a highlight is never the proven origin of a recorded sound. Zones keep identity, meaning, audio mapping and log ids; only coordinates may move. |
 | D11 | Study design tools: 3 subject-separate groups (`training`, `test_a`, `test_b`) from `tools/build_split.py`; training is quiz rounds with feedback in both conditions; pre-test and post-test are audio-only with no feedback; the "both" class stays; codes are `P` + 3 digits. No participant data before ethics approval. |
 
 Facts:
 
 - Phases 0 to 4 approved (Phases 2 to 4 on 2026-10-31); Phase 5 (session logging, audio-only
-  baseline) implemented, awaiting approval. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
+  baseline) implemented, awaiting approval. Visual transformation Milestones 0-6 on branch
+  `visual-transformation`; Milestone 7 waits for Phases 5 and 6. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
   assets git-ignored; P4 PCM). Run the import: menu AuscultaVR → Import Clips from Manifest.
 - Unity project `unity/AuscultaVR`: Unity 6000.6.6f1, URP 17.6.0, Input System 1.20.0 (new Input
   System only), Test Framework 1.8.0, MCP for Unity 10.3.0 (`com.coplaydev.unity-mcp`).
@@ -32,10 +35,13 @@ Facts:
   `manage_components set_property` and check the saved file.
 - Editor code: fill a new ScriptableObject *before* `AssetDatabase.CreateAsset`; one created empty
   and filled later lost its data to a reimport before `SaveAssets`.
-- Check `EditorApplication.isPlaying` before recompiling: the user may be testing in Play mode, and a
+- Check `EditorApplication.isPlaying` in a separate step, before any edit or recompile (never in the same batch): the user may be testing in Play mode, and a
   domain reload there breaks the running session with NullReferenceExceptions.
 - Editor code: `EditorSceneManager.OpenScene` unloads unused assets, so load assets after opening
   a scene. A prefab instance takes the prefab's name; rename it if later code looks it up.
+- `TrainerContentBuilder.Build` ends with `Bootstrap` open, not `Trainer`. A rebuilt mesh must be reloaded from disk (see `SaveMesh`), or it draws scrambled.
+- Third-party assets: originals in `third_party/originals/` (git-ignored), record in
+  `third_party/SOURCES.md`.
 - Python: `tools/.venv` (3.12). Tests: `tools/.venv/bin/python -m pytest -q tools/tests`.
   Pipeline commands are in `README.md`.
 - Dataset facts and known issues are in `docs/dataset-and-audio.md`.

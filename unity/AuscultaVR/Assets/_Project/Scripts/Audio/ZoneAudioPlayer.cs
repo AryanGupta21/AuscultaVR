@@ -20,6 +20,8 @@ namespace AuscultaVR.Audio
             public AudioSource Source;
             public float Target;
             public float Rate;
+            // A source can take a frame to report playing, so a clip ends only after it has begun.
+            public bool Started;
         }
 
         readonly Voice[] voices = { new Voice(), new Voice() };
@@ -83,6 +85,7 @@ namespace AuscultaVR.Audio
             voice.Source.loop = loop;
             voice.Source.transform.position = position;
             voice.Source.volume = 0f;
+            voice.Started = false;
             voice.Target = Mathf.Clamp01(volume);
             voice.Rate = RateFor(voice.Target, fadeInSeconds);
             voice.Source.Play();
@@ -100,7 +103,9 @@ namespace AuscultaVR.Audio
         void Update()
         {
             var active = voices[current];
-            if (active.Target > 0f && !active.Source.isPlaying)
+            if (active.Source.isPlaying)
+                active.Started = true;
+            else if (active.Started && !active.Source.loop)
                 active.Target = 0f;
 
             foreach (var voice in voices)
