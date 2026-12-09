@@ -2,7 +2,7 @@
 
 > Phases 0 (data pipeline), 1 (desktop foundation), 2 (data layer, importer) and 3 (patient,
 > stethoscope, zones, spatial audio), 4 (quiz) and 5 (session logging, audio-only baseline)
-> approved; Phase 5 on 2026-11-30. Phase 6 (end-to-end study flow) implemented 2026-11-30, awaiting approval.
+> approved; Phase 5 on 2026-11-30. Phase 6 (end-to-end study flow) approved 2026-12-10.
 > Sections marked *planned* describe later phases.
 
 ## Platform (current decision)

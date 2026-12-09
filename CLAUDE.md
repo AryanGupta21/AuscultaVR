@@ -22,11 +22,12 @@ Updated 2026-11-01.
 
 Facts:
 
-- Phases 0 to 5 approved (Phases 2 to 4 on 2026-10-31, Phase 5 on 2026-11-30). Phase 6
+- Phases 0 to 6 approved (Phases 2 to 4 on 2026-10-31, Phase 5 on 2026-11-30, Phase 6 on 2026-12-10). Phase 6
   (end-to-end flow) proposal approved 2026-11-30 with the recommended choices: researcher picks
   condition and test order on the setup screen; resume restarts the unfinished stage with a new
   file; questionnaire on paper; no classifier; generated level-check tone; 4 dB gap left documented.
-  Phase 6 implemented 2026-11-30, awaiting approval (`docs/testing.md`). Visual transformation
+  Phase 6 implemented 2026-11-30 and approved 2026-12-10 (`docs/testing.md`). All planned phases are done;
+  stop and wait for approval before any further scope. Visual transformation
   Milestones 0-6 on branch `visual-transformation`; Milestone 7 is the Phase 6 flow. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
   assets git-ignored; P4 PCM). Run the import: menu AuscultaVR → Import Clips from Manifest.
 - Unity project `unity/AuscultaVR`: Unity 6000.6.6f1, URP 17.6.0, Input System 1.20.0 (new Input

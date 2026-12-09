@@ -181,6 +181,8 @@ See `docs/validation-report.md`: EditMode 146/146, PlayMode 54/54 twice, Python 
 
 ## Phase 6 acceptance results (2026-11-30 to 2026-12-10)
 
+Approved by the user on 2026-12-10. The manual check below had not been done by hand at approval.
+
 | Check | Status | Evidence |
 |---|---|---|
 | Compilation | PASS | headless batch build and the open Editor: no errors, no warnings from project code |

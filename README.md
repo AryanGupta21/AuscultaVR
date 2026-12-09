@@ -14,7 +14,7 @@ position they were recorded from, on a 3D patient. CGVR semester project, RVCE C
 | 3 — Patient, stethoscope, zones, spatial audio | approved |
 | 4 — Quiz mode and feedback | approved |
 | 5 — Session logging and audio-only baseline | approved |
-| 6 — End-to-end study flow | done, awaiting approval |
+| 6 — End-to-end study flow | approved |
 
 Current platform: **desktop simulation, no VR headset.**
 
