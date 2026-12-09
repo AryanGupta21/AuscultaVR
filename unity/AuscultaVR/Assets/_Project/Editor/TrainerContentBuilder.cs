@@ -35,19 +35,19 @@ namespace AuscultaVR.Editor
         const string MeshFolder = ArtRoot + "/Meshes";
         const string MaterialFolder = ArtRoot + "/Materials";
         const string PrefabFolder = "Assets/_Project/Prefabs";
-        const string ScenePath = "Assets/_Project/Scenes/Trainer.unity";
-        const string AudioOnlyScenePath = "Assets/_Project/Scenes/AudioOnlyBaseline.unity";
-        const string BootstrapScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
-        const string ObjectsFolder = "Assets/_Project/ScriptableObjects";
-        const string SessionFolder = ObjectsFolder + "/SessionConfigs";
+        internal const string ScenePath = "Assets/_Project/Scenes/Trainer.unity";
+        internal const string AudioOnlyScenePath = "Assets/_Project/Scenes/AudioOnlyBaseline.unity";
+        internal const string BootstrapScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
+        internal const string ObjectsFolder = "Assets/_Project/ScriptableObjects";
+        internal const string SessionFolder = ObjectsFolder + "/SessionConfigs";
         const string TrainingSession3D = "Training_Positioned3D";
         const int TrainingQuestions = 16;
         const int TestQuestions = 12;
-        const string ControlsPath = "Assets/_Project/Settings/AuscultaVRControls.inputactions";
+        internal const string ControlsPath = "Assets/_Project/Settings/AuscultaVRControls.inputactions";
         const string LitShader = "Universal Render Pipeline/Lit";
         const string UnlitShader = "Universal Render Pipeline/Unlit";
 
-        const string ContentRootName = "TrainerContent";
+        internal const string ContentRootName = "TrainerContent";
         const string RoundedSpritePath = "Assets/_Project/Art/UI/Rounded.png";
         const string PolyHaven = "Assets/_Project/Art/ThirdParty/PolyHaven/";
         // The room's bright light washes out the pale stock skin; the iris texture is too red.
@@ -119,6 +119,7 @@ namespace AuscultaVR.Editor
             BuildAudioOnlyScene();
             AddToBuildSettings(AudioOnlyScenePath);
             AssetDatabase.SaveAssets();
+            StudyFlowBuilder.Apply(problems);
             return problems;
         }
 
@@ -394,7 +395,7 @@ namespace AuscultaVR.Editor
         }
 
         /// <summary>Expand scaling keeps the whole 1280x720 layout on screen at any window shape.</summary>
-        static GameObject HudCanvas(Transform parent)
+        internal static GameObject HudCanvas(Transform parent)
         {
             var hud = new GameObject("TrainerHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             hud.transform.SetParent(parent, false);
@@ -495,7 +496,7 @@ namespace AuscultaVR.Editor
             return button;
         }
 
-        static InputField PanelInput(string fieldName, Transform parent, string hint)
+        internal static InputField PanelInput(string fieldName, Transform parent, string hint)
         {
             var go = new GameObject(fieldName, typeof(RectTransform), typeof(Image), typeof(InputField), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
@@ -572,7 +573,7 @@ namespace AuscultaVR.Editor
             return pool;
         }
 
-        static SessionConfig Session(string assetName)
+        internal static SessionConfig Session(string assetName)
         {
             return AssetDatabase.LoadAssetAtPath<SessionConfig>($"{SessionFolder}/{assetName}.asset");
         }
@@ -619,7 +620,7 @@ namespace AuscultaVR.Editor
             EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single);
         }
 
-        static void AddToBuildSettings(string path)
+        internal static void AddToBuildSettings(string path)
         {
             var scenes = EditorBuildSettings.scenes.ToList();
             if (scenes.Any(s => s.path == path)) return;
@@ -627,7 +628,7 @@ namespace AuscultaVR.Editor
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        static void BuildEventSystem(Transform parent, List<InputActionReference> actions)
+        internal static void BuildEventSystem(Transform parent, List<InputActionReference> actions)
         {
             var go = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
             go.transform.SetParent(parent, false);
@@ -1057,7 +1058,7 @@ namespace AuscultaVR.Editor
             return material;
         }
 
-        static T FindSingle<T>() where T : Object
+        internal static T FindSingle<T>() where T : Object
         {
             var guids = AssetDatabase.FindAssets("t:" + typeof(T).Name, new[] { "Assets/_Project" });
             return guids.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guids[0]));

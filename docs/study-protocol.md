@@ -33,6 +33,24 @@ results speak to "3D positioned" vs. "audio-only" presentation, not to immersive
 Half the participants take set A first and half set B, which balances any difference in difficulty
 between the sets. How participants are assigned to groups is not decided yet.
 
+### How the app runs it (Phase 6)
+
+The researcher opens **Start study run**, types the code, picks the condition and the test order,
+and plays the level-check tone to set the headphone volume, which then stays fixed. The app runs
+steps 2 to 4 in order: each part opens with an introduction for the participant, and a part cannot
+be skipped or retaken. Free listening and practice are on the home screen and are not part of a
+run; if they are used as a warm-up, that must be the same for both groups. The results screen shows
+both test scores and the training score, then asks the participant to tell the researcher. The
+questionnaire (step 5) is on paper.
+
+- **Esc** pauses (sound off, stethoscope and camera locked). Pauses are logged in the run file;
+  the time of a pause is included in that question's `latency_ms`.
+- **End run**, closing the app or a crash stop the run. Typing the same code on the setup screen
+  offers **Resume at <part>**, with the run's own condition and order. The stopped part starts
+  again with a new session file and new questions drawn from the same pool, so the participant may
+  hear some clips twice. The run file records the restart; decide before analysis how to treat it.
+- A blank code is a **demo run**: the same flow, nothing saved.
+
 ## Clip groups
 
 `tools/build_split.py` assigns whole subjects to one group, so no test clip comes from a training
@@ -69,6 +87,27 @@ Check them with `tools/validate_sessions.py`.
 | `elapsed_ms` | session start to this row |
 | `status` | `complete` or `cancelled`, on the `end` row |
 
+## Run files (Phase 6)
+
+One CSV per study run, in `Application.persistentDataPath/runs/` (on this Mac
+`~/Library/Application Support/DefaultCompany/AuscultaVR/runs/`), named `<code>-run-<UTC start>.csv`.
+Rows are appended as things happen, and a resumed run continues in the same file. Check with
+`tools/validate_sessions.py --sessions <sessions folder> --runs <runs folder>`.
+
+| `record` | Meaning |
+|---|---|
+| `run_start` | the run began; `condition` (training condition) and `test_order` (`AThenB` or `BThenA`) |
+| `stage_start` | a part began; `status` is `restart` if it was started before |
+| `stage_end` | a part ended: `complete` (with `session_file`, `correct`, `question_count`), `cancelled` (End run or app closed) or `interrupted` (written on resume when the app stopped without an end row) |
+| `pause` | a pause during a part; `duration_ms` |
+| `run_end` | `complete` after all three parts, or `ended` early |
+| `run_resume` | the run was continued from the setup screen |
+
+Every row repeats `run_id`, `participant_code`, `condition`, `test_order`, `software_version` and
+`time_utc`; `stage_number` and `stage` name the part. The validator checks stage order, that each
+part used the right kind of session and clip group, and that each completed part's score matches
+its session file.
+
 ## Known differences between conditions
 
 - **Loudness:** at the start view the 3D source is 1.6 m from the listener, about 4 dB quieter than
@@ -76,6 +115,7 @@ Check them with `tools/validate_sessions.py`.
 - **Time to listen:** the 3D condition needs the stethoscope placed and has a 0.2 s settle, so
   training latency is not comparable between conditions. Test latency is, as both are audio-only.
 - **Answering without listening** is allowed, so check `plays_used` before analysis.
+- **Pauses** count towards `latency_ms`; the run file's `pause` rows give each pause's length.
 
 ## Outcome measures
 

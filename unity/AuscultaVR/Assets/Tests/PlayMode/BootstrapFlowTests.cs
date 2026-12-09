@@ -25,7 +25,7 @@ namespace AuscultaVR.Tests
         }
 
         [UnityTest]
-        public IEnumerator BootstrapLoadsTrainerAndReachesReady()
+        public IEnumerator BootstrapLoadsMenuAndReachesReady()
         {
             var catalog = LoadSingleAsset<SceneCatalogSO>();
             var appState = LoadSingleAsset<AppStateSO>();
@@ -33,11 +33,11 @@ namespace AuscultaVR.Tests
             SceneManager.LoadScene(catalog.BootstrapScene, LoadSceneMode.Single);
 
             float start = Time.realtimeSinceStartup;
-            while ((SceneManager.GetActiveScene().name != catalog.TrainerScene || appState.State.Current != AppPhase.Ready)
+            while ((SceneManager.GetActiveScene().name != catalog.MenuScene || appState.State.Current != AppPhase.Ready)
                    && Time.realtimeSinceStartup - start < TimeoutSeconds)
                 yield return null;
 
-            Assert.AreEqual(catalog.TrainerScene, SceneManager.GetActiveScene().name);
+            Assert.AreEqual(catalog.MenuScene, SceneManager.GetActiveScene().name);
             Assert.AreEqual(AppPhase.Ready, appState.State.Current);
         }
 

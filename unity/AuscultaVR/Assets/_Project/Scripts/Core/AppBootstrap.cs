@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AuscultaVR.Core
 {
     /// <summary>
-    /// Entry point in the Bootstrap scene: resets the application state, loads the trainer scene,
+    /// Entry point in the Bootstrap scene: resets the application state, loads the menu scene,
     /// then moves the state to <see cref="AppPhase.Ready"/>.
     /// </summary>
     public sealed class AppBootstrap : MonoBehaviour
@@ -21,7 +21,7 @@ namespace AuscultaVR.Core
 
             appState.ResetState();
             var stateAsset = appState;
-            SceneLoader.Load(sceneCatalog.TrainerScene, () => stateAsset.Request(AppPhase.Ready));
+            SceneLoader.Load(sceneCatalog.MenuScene, () => stateAsset.Request(AppPhase.Ready));
         }
     }
 }

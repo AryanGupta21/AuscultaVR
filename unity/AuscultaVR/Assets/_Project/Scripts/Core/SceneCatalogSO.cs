@@ -11,10 +11,12 @@ namespace AuscultaVR.Core
     public sealed class SceneCatalogSO : ScriptableObject
     {
         [SerializeField] string bootstrapScene = "Bootstrap";
+        [SerializeField] string menuScene = "Menu";
         [SerializeField] string trainerScene = "Trainer";
         [SerializeField] string audioOnlyScene = "AudioOnlyBaseline";
 
         public string BootstrapScene => bootstrapScene;
+        public string MenuScene => menuScene;
         public string TrainerScene => trainerScene;
         public string AudioOnlyScene => audioOnlyScene;
 
@@ -23,6 +25,7 @@ namespace AuscultaVR.Core
             get
             {
                 yield return bootstrapScene;
+                yield return menuScene;
                 yield return trainerScene;
                 yield return audioOnlyScene;
             }

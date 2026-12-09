@@ -1,8 +1,8 @@
 # Architecture
 
 > Phases 0 (data pipeline), 1 (desktop foundation), 2 (data layer, importer) and 3 (patient,
-> stethoscope, zones, spatial audio) and 4 (quiz) approved. Phase 5 (session logging, audio-only
-> baseline) implemented, awaiting approval.
+> stethoscope, zones, spatial audio), 4 (quiz) and 5 (session logging, audio-only baseline)
+> approved; Phase 5 on 2026-11-30. Phase 6 (end-to-end study flow) implemented 2026-11-30, awaiting approval.
 > Sections marked *planned* describe later phases.
 
 ## Platform (current decision)
@@ -48,18 +48,22 @@ Runtime: SessionConfig → ClipLibrarySO ─► clip selection policy ─► Aud
 
 Runtime code never reads the manifest or the Python tools; it uses imported assets.
 
-## Scenes (Phase 1)
+## Scenes (Phase 1, Menu added in Phase 6)
 
 | Build index | Scene | Contents |
 |---|---|---|
 | 0 | `Bootstrap` | `AppBootstrap` (refs: `AppState.asset`, `SceneCatalog.asset`) |
-| 1 | `Trainer` | `Directional Light`, `Environment/Floor`, `Patient` → `OrbitTarget` (chest height, faces +Z) + `PatientModel` (prefab: Body, Arms, Legs, Zones), `DesktopCameraRig` prefab → `Main Camera` (Camera, AudioListener, OrbitCameraController), `TrainerContent` → ExamCouch, StethoscopeRest, Stethoscope, ZoneAudioPlayer, TrainerHUD (contact label, hint, QuizPanel), EventSystem, TrainerController, QuizController |
-| 2 | `AudioOnlyBaseline` | `Main Camera` (AudioListener), `TrainerContent` → ZoneAudioPlayer (2D), TrainerHUD (QuizPanel with Play), EventSystem, FlatListeningStage, QuizController. Reached with the panel's switch button; rebuilt by Build Trainer Content |
+| 1 | `Menu` | `Main Camera`, `MenuContent` → LevelCheckTone (2D AudioSource), MenuHUD (one panel), EventSystem, `StudyMenu` (`StudyMenuController`). Built by `StudyFlowBuilder` |
+| 2 | `Trainer` | `Directional Light`, `Environment/Floor`, `Patient` → `OrbitTarget` (chest height, faces +Z) + `PatientModel` (prefab: Body, Arms, Legs, Zones), `DesktopCameraRig` prefab → `Main Camera` (Camera, AudioListener, OrbitCameraController), `TrainerContent` → ExamCouch, StethoscopeRest, Stethoscope, ZoneAudioPlayer, TrainerHUD (contact label, hint, QuizPanel), EventSystem, TrainerController, QuizController |
+| 3 | `AudioOnlyBaseline` | `Main Camera` (AudioListener), `TrainerContent` → ZoneAudioPlayer (2D), TrainerHUD (QuizPanel with Play), EventSystem, FlatListeningStage, QuizController. Reached with the panel's switch button; rebuilt by Build Trainer Content |
+
+Since Phase 6 both `Trainer` and `AudioOnlyBaseline` also hold `TrainerContent/StudyFlow`
+(`StudyStageRunner`, `PauseMenu` and its `PauseCanvas`), added by `StudyFlowBuilder`.
 
 Start Play mode from `Bootstrap`. Playing `Trainer` directly works for the camera but leaves the
 app state in `Boot`.
 
-Boot flow: `AppBootstrap.Start` → `AppStateSO.ResetState()` → `SceneLoader.Load(Trainer)` →
+Boot flow: `AppBootstrap.Start` → `AppStateSO.ResetState()` → `SceneLoader.Load(Menu)` →
 on load complete `AppState: Boot → Ready`.
 
 ## App state
@@ -228,12 +232,40 @@ replace it. A press that starts over the panel does not place the stethoscope
 A blank participant code is a practice round and saves nothing. Sessions and file format:
 `docs/study-protocol.md`.
 
+## Study run (Phase 6)
+
+```
+Menu: setup ──► Part 1 intro ──► AudioOnlyBaseline: pre-test ──┐
+  ▲                                                            │ StudyStageRunner records the
+  │   Part 2 intro ◄───────────────────────────────────────────┘ result and returns to the menu
+  │      └──► Trainer (3D condition) or AudioOnlyBaseline: training ──► Part 3 intro
+  │                                   └──► AudioOnlyBaseline: post-test ──► Results
+  └──────────────────────────────── StudyRunSO carries the run between scenes
+```
+
+| Piece | Role |
+|---|---|
+| `StudyRun` (plain C#) | Stage order Pre-test → Training → Post-test. A stage starts only when it is next and nothing is running, so none can be skipped or retaken. Holds results, `Ended`, and how often the next stage was already started |
+| `StudyRun.SlotFor` | Which session a stage uses: pre-test A or B by test order, post-test the other set, training 3D or audio-only by condition. Only 3D training uses the `Trainer` scene |
+| `StudyRunPlanSO` (`StudyRunPlan.asset`) | Supplies the six `SessionConfig`s; `Validate` checks each slot's condition, type and shared pools |
+| `StudyRunSO` (`StudyRun.asset`) | Holds the current run and its `RunLog` across scenes. Not serialized; cleared when Play starts, because Play mode does not reload the domain |
+| `RunLog` | Appends `runs/<run id>.csv` and reads it back for resume. Format: `docs/study-protocol.md` |
+| `StudyMenuController` | Home, setup (code, condition, test order, level-check tone, start or resume), part introductions, results |
+| `StudyStageRunner` | In each stage scene: starts the run's next stage at once with the cancel button hidden, logs its end, returns to the menu; outside a run, only offers the pause menu's way back |
+| `PauseMenu` | Esc: pauses audio and disables the stethoscope and camera. In a run it offers End run (confirmed); outside one, Back to menu. Also covers the scene while the menu loads |
+| `LevelCheckTone` | 3 s, 500 Hz sine at RMS −24 dBFS (the clips' loudness target), generated in code |
+| `QuizController` additions | `StartSession(SessionConfig, code)` and the `SessionEnded` event. Scoring, logging and the panel's rules are unchanged |
+
+Free listening and practice remain on the home screen, outside runs. Ending a run, closing the app
+during one, or a crash all leave it resumable from the setup screen with the same code: the
+stopped stage starts again with a new session file.
+
 ## Assemblies
 
 | Assembly | Folder | References |
 |---|---|---|
 | `AuscultaVR.Runtime` | `_Project/Scripts` | Unity.InputSystem, UnityEngine.UI |
-| `AuscultaVR.Editor` | `_Project/Editor` (Editor only): ManifestImporter, validator, drawer, TrainerContentBuilder, ProceduralMeshes | Runtime, Unity.InputSystem, UnityEngine.UI |
+| `AuscultaVR.Editor` | `_Project/Editor` (Editor only): ManifestImporter, validator, drawer, TrainerContentBuilder, StudyFlowBuilder, ProceduralMeshes | Runtime, Unity.InputSystem, UnityEngine.UI |
 | `AuscultaVR.Tests.EditMode` | `Assets/Tests/EditMode` | Runtime, Editor, test runner |
 | `AuscultaVR.Tests.PlayMode` | `Assets/Tests/PlayMode` | Runtime, Unity.InputSystem, test runner |
 
@@ -246,8 +278,8 @@ A blank participant code is a practice round and saves nothing. Sessions and fil
 | Interaction | `StethoscopeMouseDriver`, `StethoscopeTip`, `StethoscopeTubing` and `TubeSweep` (visual only), `ZoneTrigger`, `ZoneContactTracker`, contact feedback |
 | Audio | `ZoneAudioPlayer`, `FlatListeningStage`, `IClipSelector`, `SeededClipSelector` |
 | Quiz | `QuizRound`, `ScoreKeeper`, `QuizBuilder`, `QuizController` |
-| Study | `SessionLogger`, `CsvWriter`, `ParticipantCode` |
-| UI | `ContactLabel`, `QuizPanel` |
+| Study | `SessionLogger`, `CsvWriter`, `CsvReader`, `ParticipantCode`, `StudyRun`, `StudyRunPlanSO`, `StudyRunSO`, `RunLog`, `StudyMenuController`, `StudyStageRunner`, `LevelCheckTone` |
+| UI | `ContactLabel`, `QuizPanel`, `PauseMenu`, dashboard and guide components |
 
 ## CGVR syllabus mapping
 

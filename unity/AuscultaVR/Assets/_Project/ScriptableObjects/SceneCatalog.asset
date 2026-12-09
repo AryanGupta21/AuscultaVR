@@ -13,4 +13,6 @@ MonoBehaviour:
   m_Name: SceneCatalog
   m_EditorClassIdentifier: AuscultaVR.Runtime::AuscultaVR.Core.SceneCatalogSO
   bootstrapScene: Bootstrap
+  menuScene: Menu
   trainerScene: Trainer
+  audioOnlyScene: AudioOnlyBaseline

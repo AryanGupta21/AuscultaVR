@@ -12,6 +12,18 @@ using Debug = UnityEngine.Debug;
 
 namespace AuscultaVR.Quiz
 {
+    /// <summary>How a session ended, for whatever started it.</summary>
+    public struct SessionOutcome
+    {
+        public SessionConfig Session;
+        /// <summary>True when every question was answered; false when it was cancelled.</summary>
+        public bool Completed;
+        public ScoreKeeper Score;
+        /// <summary>The session file, or null when nothing was saved.</summary>
+        public string LogPath;
+        public bool SaveFailed;
+    }
+
     /// <summary>
     /// Runs a quiz session: draws the round from the session's pool, drives the stage that presents
     /// the sound, keeps the panel up to date and logs answers. The same class serves both
@@ -47,6 +59,11 @@ namespace AuscultaVR.Quiz
         public string LastLogPath { get; private set; }
 
         public float Volume => session != null ? session.Playback.volume : 1f;
+
+        public QuizPanel Panel => panel;
+
+        /// <summary>Raised once when a session finishes or is cancelled.</summary>
+        public event Action<SessionOutcome> SessionEnded;
 
         /// <summary>Where session files go; tests point this elsewhere.</summary>
         internal string LogDirectory { get; set; }
@@ -97,7 +114,14 @@ namespace AuscultaVR.Quiz
         /// <summary>Starts a session. Returns false if the code is invalid or there are no clips.</summary>
         public bool StartSession(int index, string participantCode)
         {
-            if (round != null || index < 0 || index >= sessions.Length) return false;
+            if (index < 0 || index >= sessions.Length) return false;
+            return StartSession(sessions[index], participantCode);
+        }
+
+        /// <summary>Starts the given session, which need not be one of this scene's buttons.</summary>
+        public bool StartSession(SessionConfig chosen, string participantCode)
+        {
+            if (round != null || chosen == null || stage == null) return false;
             bool saving = !string.IsNullOrEmpty(participantCode);
             if (saving && !ParticipantCode.IsValid(participantCode))
             {
@@ -105,7 +129,6 @@ namespace AuscultaVR.Quiz
                 return false;
             }
 
-            var chosen = sessions[index];
             int seed = QuizBuilder.ResolveSeed(chosen.Selection);
             var plan = QuizBuilder.Build(chosen.Clips, chosen.Quiz, seed);
             foreach (var warning in plan.Warnings)
@@ -167,13 +190,17 @@ namespace AuscultaVR.Quiz
             }
 
             bool lost = logger != null && logger.Failed;
+            string path = logger != null ? LastLogPath : null;
             FinishLog("complete");
             MoveTo(AppPhase.Results);
             stage.End();
-            if (panel == null) return;
-            if (session.Quiz.showFeedback) panel.ShowSummary(round.Score);
-            else panel.ShowComplete();
-            if (lost) panel.ShowMessage("Warning: results could not be saved.");
+            if (panel != null)
+            {
+                if (session.Quiz.showFeedback) panel.ShowSummary(round.Score);
+                else panel.ShowComplete();
+                if (lost) panel.ShowMessage("Warning: results could not be saved.");
+            }
+            SessionEnded?.Invoke(new SessionOutcome { Session = session, Completed = true, Score = round.Score, LogPath = path, SaveFailed = lost });
         }
 
         /// <summary>Cancels a running session or closes the results, and returns to the idle state.</summary>
@@ -181,12 +208,15 @@ namespace AuscultaVR.Quiz
         {
             if (round == null) return;
             bool wasRunning = IsRunning;
+            var outcome = new SessionOutcome { Session = session, Completed = false, Score = round.Score,
+                LogPath = logger != null ? LastLogPath : null, SaveFailed = logger != null && logger.Failed };
             if (wasRunning) FinishLog("cancelled");
             round = null;
             selected = null;
             if (wasRunning) stage.End();
             MoveTo(AppPhase.Ready);
             if (panel != null) panel.ShowIdle();
+            if (wasRunning) SessionEnded?.Invoke(outcome);
         }
 
         public ListeningDecision Decide(ZoneTrigger zone)
