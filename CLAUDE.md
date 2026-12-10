@@ -22,13 +22,20 @@ Updated 2026-11-01.
 
 Facts:
 
-- Phases 0 to 4 approved (Phases 2 to 4 on 2026-10-31); Phase 5 (session logging, audio-only
-  baseline) implemented, awaiting approval. Visual transformation Milestones 0-6 on branch
-  `visual-transformation`; Milestone 7 waits for Phases 5 and 6. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
+- Phases 0 to 6 approved (Phases 2 to 4 on 2026-10-31, Phase 5 on 2026-11-30, Phase 6 on 2026-12-10). Phase 6
+  (end-to-end flow) proposal approved 2026-11-30 with the recommended choices: researcher picks
+  condition and test order on the setup screen; resume restarts the unfinished stage with a new
+  file; questionnaire on paper; no classifier; generated level-check tone; 4 dB gap left documented.
+  Phase 6 implemented 2026-11-30 and approved 2026-12-10 (`docs/testing.md`). All planned phases are done;
+  stop and wait for approval before any further scope. Visual transformation
+  Milestones 0-6 on branch `visual-transformation`; Milestone 7 is the Phase 6 flow. Phase 2 choices: (P1 clip→zone link + ClipLibrarySO; P2 stale, never delete; P3 imported WAVs and ClipEntry
   assets git-ignored; P4 PCM). Run the import: menu AuscultaVR → Import Clips from Manifest.
 - Unity project `unity/AuscultaVR`: Unity 6000.6.6f1, URP 17.6.0, Input System 1.20.0 (new Input
   System only), Test Framework 1.8.0, MCP for Unity 10.3.0 (`com.coplaydev.unity-mcp`).
-  Scenes: `Bootstrap` (index 0) → `Trainer` (index 1). Unity tests go in `Assets/Tests/`.
+  Scenes: `Bootstrap` (0) → `Menu` (1); `Trainer` (2) and `AudioOnlyBaseline` (3) open from the menu.
+  AuscultaVR → Build Study Flow rebuilds the Menu scene and the StudyFlow objects. Unity tests go in
+  `Assets/Tests/`. With the Editor closed, tests also run headless:
+  `Unity -batchmode -projectPath unity/AuscultaVR -runTests -testPlatform EditMode -testResults <file>`.
 - Unity MCP drives the open Editor. Prefer it over hand-editing `.unity`/`.prefab` YAML.
   Its `execute_code` uses C# 6 (no local functions, no `??=`). Setting object references through
   `SerializedObject` in `execute_code` silently failed once for scene components; use

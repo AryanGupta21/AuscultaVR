@@ -49,6 +49,9 @@ namespace AuscultaVR.UI
         public Button CancelButton => cancelButton;
         public Button AnswerButton(ClipLabel label) => answers[(int)label];
 
+        /// <summary>False during a study run, where the pause menu is the only way out of a session.</summary>
+        public bool CancelAllowed { get; set; } = true;
+
         void Awake()
         {
             for (int i = 0; i < startButtons.Length; i++)
@@ -134,7 +137,7 @@ namespace AuscultaVR.UI
             if (playButton != null) playButton.gameObject.SetActive(false);
             submitButton.gameObject.SetActive(submit);
             nextButton.gameObject.SetActive(next);
-            cancelButton.gameObject.SetActive(cancel);
+            cancelButton.gameObject.SetActive(cancel && CancelAllowed);
             if (cancel) cancelButton.GetComponentInChildren<Text>().text = "Cancel quiz";
         }
 

@@ -41,6 +41,7 @@
 4. **A volume control changes the stimulus.** It needs a fixed level during tests. The 4 dB
    difference needs a decision backed by a measurement, not a silent fix.
 5. **Phase 5 is frozen and Phase 6 is unapproved.** Milestone 7 cannot start until both are settled.
+   Settled 2026-11-30: Phase 5 approved, Phase 6 proposal approved and implemented.
 6. **Realism has a ceiling.** Free rigged humans do not reach the reference quality in the brief.
    See the patient candidates below.
 
@@ -136,7 +137,7 @@ recorded sound arose.
 | Production lighting and textures | Done 2026-11-07. `RenderQuality` sets 4096 spot-shadow atlas, HDR grading and higher-quality AO on every build. Lights: soft ceiling key, cool fill, rim from behind, faint floor bounce. Grading: ACES, slight cool white, low bloom on lamp panels, faint vignette; no depth of field or grain. `SurfaceTextures` generates tileable normal maps (vinyl, twill, gown weave, paper, brushed steel) committed in `Art/Generated`; generated meshes gained UVs and tangents. Sleeve has modelled folds. Gown re-draped with 2.5 mm thickness, shorter on the backrest side, no stretched spikes; the patient's shorts show a little at the left hip. Default camera 0.05 m lower target and 1.5 m distance so the hands clear the feature bar |
 | 9 Validation | Done 2026-11-06, see `docs/validation-report.md`. Items needing a person are listed there |
 | 6 UI | Medical dashboard added 2026-11-01: instructions panel, Lung Anatomy (rendered from the real lobes), Current Sound, Common Lung Sounds and a feature bar. All but instructions and the quiz panel exist only in free listening. The quiz panel and audio-only scene are not restyled. Current Sound shows state and time; it has no playback buttons, because the stethoscope controls playback |
-| 7 Phase 6 flow, main menu | **Not started**: waits for approval of Phases 5 and 6 |
+| 7 Phase 6 flow, main menu | Done 2026-11-30 as Phase 6: Menu scene (home, setup, part introductions, results) in the same navy panel style, pause screen in both stage scenes. Screenshots in `docs/screenshots/phase6/` |
 
 **Where anatomy appears:** only in free listening. `AnatomyVisualController` closes everything when
 `TrainerController.IsFreeListening` is false; press **A** to cycle Body, Rib cage, Respiratory and
